@@ -421,15 +421,17 @@ function renderPrediction(d){
   document.getElementById('predicted-electricity').textContent=kwh(day.electricity_kwh);
   document.getElementById('predicted-gas').textContent=kwh(day.gas_kwh);
   document.getElementById('predicted-total').textContent=kwh(day.total_kwh);
-  const m=usageForecast.models;
+  const err=a=>a?'±'+a.typical_error_kwh.toFixed(1)+' kWh (plain 7-day average ±'+a.recent_average_error_kwh.toFixed(1)+')':'not yet tested';
+  const latest=usageForecast.latest_reading&&usageForecast.latest_reading.gas;
   document.getElementById('prediction-note').textContent=
-    'Estimated from '+m.electricity.training_days+' days of your usage since '+
-    new Date(m.electricity.training_from+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+
-    ' using temperature and sunshine. Typical daily error: electricity ±'+m.electricity.typical_error_kwh+
-    ' kWh, gas ±'+m.gas.typical_error_kwh+' kWh.';
+    'Your average daily use over the 7 days to '+
+    (latest?new Date(latest+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'the latest reading')+
+    ', adjusted for how the forecast temperature and sunshine differ from that week. '+
+    'Tested on the last 90 days at '+day.days_ahead+' days ahead: typical error electricity '+
+    err(day.electricity_accuracy)+', gas '+err(day.gas_accuracy)+'.';
 }
 fetch('usage-data.json').then(r=>r.ok?r.json():null).then(u=>{
-  usageForecast=u&&u.forecast&&u.forecast.models.electricity&&u.forecast.models.gas?u.forecast:null;
+  usageForecast=u&&u.forecast&&u.forecast.days?u.forecast:null;
   if(D.days.length) renderPrediction(D.days[sel.value]);
 }).catch(()=>{});
 function render(i){

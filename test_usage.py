@@ -1,5 +1,5 @@
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 from usage import (
@@ -8,7 +8,8 @@ from usage import (
     fetch_consumption,
     fetch_weather,
     fetch_weather_forecast,
-    fit_usage_model,
+    fit_weather_adjustment,
+    training_pairs,
     gas_m3_to_kwh,
     history_bounds,
     merge_history,
@@ -65,29 +66,43 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(rows[0]["electricity_kwh"], 5)
         self.assertEqual(rows[0]["sunshine_hours"], 3.5)
 
-    def test_prediction_learns_heating_and_sunshine_effects(self):
+    def synthetic_history(self, days=120):
         rows = []
-        for i in range(60):
-            temperature, sunshine = i % 20 - 2, i % 7
-            gas = 3 + 2 * max(0, 12 - temperature)
-            electricity = 6 - 0.5 * sunshine
-            rows.append({"date": f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", "temperature_c": temperature,
-                         "sunshine_hours": sunshine, "gas_kwh": gas, "electricity_kwh": electricity})
-        gas_model = fit_usage_model(rows, "gas_kwh")
-        self.assertEqual(gas_model["base_c"], 12)
-        self.assertAlmostEqual(gas_model["per_heating_degree"], 2, places=2)
-        forecast = build_usage_forecast(rows, [
-            {"date": "2026-12-01", "temperature_c": 2, "sunshine_hours": 4},
-            {"date": "2026-12-02", "temperature_c": None, "sunshine_hours": 4},
-        ])
-        self.assertEqual(forecast["days"][0]["gas_kwh"], 23)
-        self.assertEqual(forecast["days"][0]["electricity_kwh"], 4)
-        self.assertEqual(forecast["days"][0]["total_kwh"], 27)
-        self.assertIsNone(forecast["days"][1]["total_kwh"])
+        start = date(2025, 10, 1)
+        for i in range(days):
+            temperature, sunshine = (i * 7) % 17 - 2, (i * 3) % 8
+            rows.append({
+                "date": (start + timedelta(days=i)).isoformat(),
+                "temperature_c": temperature, "sunshine_hours": sunshine,
+                "gas_kwh": 5 + 2 * max(0, 12 - temperature),
+                "electricity_kwh": 8 - 0.5 * sunshine,
+            })
+        return rows
 
-    def test_prediction_needs_enough_history(self):
-        rows = [{"date": "2026-01-01", "temperature_c": 5, "sunshine_hours": 1, "gas_kwh": 10}] * 10
-        self.assertIsNone(fit_usage_model(rows, "gas_kwh"))
+    def test_prediction_adjusts_recent_average_for_weather_change(self):
+        rows = self.synthetic_history()
+        model = fit_weather_adjustment(training_pairs(rows, "gas_kwh", 2, rows[-1]["date"]), "gas_kwh")
+        self.assertEqual(model["base_c"], 12)
+        self.assertAlmostEqual(model["per_heating_degree"], 2, places=2)
+        forecast = build_usage_forecast(rows, [
+            {"date": "2026-01-30", "temperature_c": 2, "sunshine_hours": 4},
+            {"date": "2026-01-31", "temperature_c": None, "sunshine_hours": None},
+        ])
+        first, second = forecast["days"]
+        self.assertEqual(first["days_ahead"], 2)
+        self.assertEqual(first["gas_kwh"], 25)
+        self.assertEqual(first["electricity_kwh"], 6)
+        self.assertEqual(first["total_kwh"], 31)
+        accuracy = first["gas_accuracy"]
+        self.assertLess(accuracy["typical_error_kwh"], accuracy["recent_average_error_kwh"] / 2)
+        # Without a weather forecast, fall back to the plain recent average.
+        self.assertEqual(second["gas_kwh"], second["gas_recent_average_kwh"])
+
+    def test_prediction_ignores_usage_before_heating_change(self):
+        rows = self.synthetic_history()
+        for row in rows:
+            row["date"] = date.fromisoformat(row["date"]).replace(year=2024).isoformat()
+        self.assertEqual(training_pairs(rows, "gas_kwh", 2, "2026-01-01"), [])
 
     @patch("usage.requests.get")
     def test_weather_forecast_falls_back_to_max_min_temperature(self, get):

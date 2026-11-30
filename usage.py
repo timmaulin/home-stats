@@ -21,10 +21,13 @@ GAS_CALORIFIC_VALUE_MJ_M3 = float(
 GAS_VOLUME_CORRECTION = 1.02264
 MJ_PER_KWH = 3.6
 FORECAST_DAYS = 7
-# Train on the latest year only, so the model reflects the current heating setup.
-PREDICTION_TRAINING_DAYS = 365
+# Usage before the heating system changed is not comparable, so it is not used for training.
+HEATING_CHANGE_DATE = "2025-09-15"
+RECENT_DAYS = 7
 MIN_TRAINING_DAYS = 30
-HEATING_BASES_C = [base / 2 for base in range(16, 41)]
+BACKTEST_DAYS = 90
+BACKTEST_REFIT_DAYS = 7
+HEATING_BASES_C = list(range(8, 21))
 
 
 def octopus_get(path_or_url, api_key, **kwargs):
@@ -211,80 +214,154 @@ def solve_least_squares(features, targets):
     return [matrix[i][size] / matrix[i][i] for i in range(size)]
 
 
-def predict_usage(model, temperature_c, sunshine_hours):
-    if model is None or temperature_c is None or sunshine_hours is None:
-        return None
-    heating = max(0.0, model["base_c"] - temperature_c)
-    value = (
-        model["intercept"]
-        + model["per_heating_degree"] * heating
-        + model["per_sunshine_hour"] * sunshine_hours
-    )
-    return round(max(0.0, value), 1)
+def mean(values):
+    return sum(values) / len(values)
 
 
-def fit_usage_model(rows, field):
-    """Fit use = a + b * max(0, base - temperature) + c * sunshine.
+def has_reading(row, field):
+    return None not in (row.get("temperature_c"), row.get("sunshine_hours"), row.get(field))
 
-    The heating base temperature is chosen by search because a hybrid heat pump and
-    boiler start heating at different temperatures.
-    """
-    points = [
-        (row["temperature_c"], row["sunshine_hours"], row[field])
-        for row in rows[-PREDICTION_TRAINING_DAYS:]
-        if None not in (row.get("temperature_c"), row.get("sunshine_hours"), row.get(field))
+
+def recent_window(by_date, last_day, field):
+    """Return the RECENT_DAYS rows ending on last_day, or None if any are unusable."""
+    window = [
+        by_date.get((last_day - timedelta(days=offset)).isoformat())
+        for offset in range(RECENT_DAYS)
     ]
-    if len(points) < MIN_TRAINING_DAYS:
+    if not all(window) or not all(has_reading(row, field) for row in window):
         return None
-    targets = [use for _, _, use in points]
-    mean = sum(targets) / len(targets)
-    total_variance = sum((use - mean) ** 2 for use in targets)
+    if window[-1]["date"] < HEATING_CHANGE_DATE:
+        return None
+    return window
+
+
+def weather_change(weather, window, base_c):
+    heating = lambda temperature: max(0.0, base_c - temperature)
+    return [
+        heating(weather["temperature_c"]) - mean([heating(r["temperature_c"]) for r in window]),
+        weather["sunshine_hours"] - mean([r["sunshine_hours"] for r in window]),
+    ]
+
+
+def training_pairs(rows, field, horizon, latest_known):
+    """Pair each past day with the 7 days that would have been known `horizon` days before."""
+    by_date = {row["date"]: row for row in rows}
+    pairs = []
+    for row in rows:
+        if not HEATING_CHANGE_DATE <= row["date"] <= latest_known or not has_reading(row, field):
+            continue
+        window = recent_window(by_date, date.fromisoformat(row["date"]) - timedelta(days=horizon), field)
+        if window:
+            pairs.append((row, window))
+    return pairs
+
+
+def fit_weather_adjustment(pairs, field):
+    """Fit use - recent average = b * heating-degree change + c * sunshine change.
+
+    The heating base temperature is chosen by search.
+    """
+    if len(pairs) < MIN_TRAINING_DAYS:
+        return None
     best = None
     for base in HEATING_BASES_C:
-        features = [[1.0, max(0.0, base - temp), sun] for temp, sun, _ in points]
+        features = [weather_change(row, window, base) for row, window in pairs]
+        targets = [row[field] - mean([r[field] for r in window]) for row, window in pairs]
         coefficients = solve_least_squares(features, targets)
         if coefficients is None:
             continue
-        model = {
-            "base_c": base,
-            "intercept": coefficients[0],
-            "per_heating_degree": coefficients[1],
-            "per_sunshine_hour": coefficients[2],
-        }
-        errors = [
-            predict_usage(model, temp, sun) - use for temp, sun, use in points
-        ]
-        squared = sum(error ** 2 for error in errors)
+        squared = sum(
+            (sum(c * x for c, x in zip(coefficients, feature)) - target) ** 2
+            for feature, target in zip(features, targets)
+        )
         if best is None or squared < best[0]:
-            best = (squared, model, errors)
+            best = (squared, base, coefficients)
     if best is None:
         return None
-    squared, model, errors = best
+    _, base, (per_degree, per_sun_hour) = best
+    return {"base_c": base, "per_heating_degree": round(per_degree, 3),
+            "per_sunshine_hour": round(per_sun_hour, 3), "training_days": len(pairs)}
+
+
+def predict_usage(model, weather, window, field):
+    recent = mean([row[field] for row in window])
+    if model is None or weather.get("temperature_c") is None or weather.get("sunshine_hours") is None:
+        return round(recent, 1)
+    change = weather_change(weather, window, model["base_c"])
+    adjustment = model["per_heating_degree"] * change[0] + model["per_sunshine_hour"] * change[1]
+    return round(max(0.0, recent + adjustment), 1)
+
+
+def backtest(rows, field, horizon):
+    """Replay the last BACKTEST_DAYS, using only data available before each day."""
+    by_date = {row["date"]: row for row in rows}
+    model, fitted_to = None, None
+    model_errors, recent_errors = [], []
+    for row in rows[-BACKTEST_DAYS:]:
+        if not has_reading(row, field):
+            continue
+        latest_known = date.fromisoformat(row["date"]) - timedelta(days=horizon)
+        window = recent_window(by_date, latest_known, field)
+        if window is None:
+            continue
+        if fitted_to is None or (latest_known - fitted_to).days >= BACKTEST_REFIT_DAYS:
+            model = fit_weather_adjustment(
+                training_pairs(rows, field, horizon, latest_known.isoformat()), field
+            )
+            fitted_to = latest_known
+        model_errors.append(abs(predict_usage(model, row, window, field) - row[field]))
+        recent_errors.append(abs(mean([r[field] for r in window]) - row[field]))
+    if not model_errors:
+        return None
     return {
-        **{key: round(value, 3) for key, value in model.items()},
-        "r2": round(1 - squared / total_variance, 2) if total_variance else 0.0,
-        "typical_error_kwh": round(sum(abs(e) for e in errors) / len(errors), 1),
-        "training_days": len(points),
-        "training_from": rows[-PREDICTION_TRAINING_DAYS:][0]["date"],
+        "days": len(model_errors),
+        "typical_error_kwh": round(mean(model_errors), 1),
+        "recent_average_error_kwh": round(mean(recent_errors), 1),
     }
 
 
 def build_usage_forecast(rows, weather_forecast):
-    models = {
-        "electricity": fit_usage_model(rows, "electricity_kwh"),
-        "gas": fit_usage_model(rows, "gas_kwh"),
+    """Predict each fuel from its last 7 days, adjusted for the forecast weather change."""
+    by_date = {row["date"]: row for row in rows}
+    fuels = {"electricity": "electricity_kwh", "gas": "gas_kwh"}
+    latest = {
+        fuel: max((row["date"] for row in rows if has_reading(row, field)), default=None)
+        for fuel, field in fuels.items()
     }
+    cache = {}
     days = []
-    for day in weather_forecast:
-        electricity = predict_usage(models["electricity"], day["temperature_c"], day["sunshine_hours"])
-        gas = predict_usage(models["gas"], day["temperature_c"], day["sunshine_hours"])
-        days.append({
-            **day,
-            "electricity_kwh": electricity,
-            "gas_kwh": gas,
-            "total_kwh": None if electricity is None or gas is None else round(electricity + gas, 1),
-        })
-    return {"models": models, "days": days}
+    for weather in weather_forecast:
+        day = {**weather}
+        for fuel, field in fuels.items():
+            day[f"{fuel}_kwh"] = None
+            if latest[fuel] is None:
+                continue
+            last_day = date.fromisoformat(latest[fuel])
+            horizon = (date.fromisoformat(weather["date"]) - last_day).days
+            window = recent_window(by_date, last_day, field)
+            if horizon < 1 or window is None:
+                continue
+            if (fuel, horizon) not in cache:
+                cache[fuel, horizon] = (
+                    fit_weather_adjustment(training_pairs(rows, field, horizon, latest[fuel]), field),
+                    backtest(rows, field, horizon),
+                )
+            model, accuracy = cache[fuel, horizon]
+            day[f"{fuel}_kwh"] = predict_usage(model, weather, window, field)
+            day[f"{fuel}_recent_average_kwh"] = round(mean([r[field] for r in window]), 1)
+            day[f"{fuel}_accuracy"] = accuracy
+            day["days_ahead"] = horizon
+        day["total_kwh"] = (
+            None if day["electricity_kwh"] is None or day["gas_kwh"] is None
+            else round(day["electricity_kwh"] + day["gas_kwh"], 1)
+        )
+        days.append(day)
+    return {
+        "method": "7-day average adjusted for forecast temperature and sunshine change",
+        "latest_reading": latest,
+        "training_from": HEATING_CHANGE_DATE,
+        "days": days,
+    }
 
 
 def build_daily_data(start_day, end_day, electricity, gas, temperatures, sunshine=None):

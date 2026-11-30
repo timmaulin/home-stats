@@ -41,12 +41,18 @@ the first positive Solcast reading in the morning, but shade always ends at
 assumed shade period. Change `OBSTRUCTION_HOURS` or `OBSTRUCTION_CLEAR_HOUR`
 in `solar.py` to tune it.
 
-The solar page also predicts the day's home electricity import and gas use
-from the Open-Meteo temperature and sunshine forecast. `usage.py` fits
-`use = a + b × max(0, base − temperature) + c × sunshine hours` to the latest
-365 days of usage for each fuel. It searches for the base temperature
-because the heat pump and boiler start heating at different temperatures. The page
-shows the model's typical daily error alongside the prediction.
+The solar page also predicts the day's home electricity import and gas use.
+`usage.py` starts from each fuel's average over the latest 7 days of readings.
+It then adjusts that average for how the Open-Meteo forecast temperature and
+sunshine differ from that week:
+`use = 7-day average + b × change in heating degrees + c × change in sunshine hours`.
+Heating degrees are `max(0, base − temperature)`; the base temperature is
+chosen by search. A separate adjustment is fitted for each lead time, using
+only days since the heating change (`HEATING_CHANGE_DATE`, September 2025).
+Each nightly run replays the last 90 days, using only data that would have
+been available beforehand. The page shows that typical error next to the
+plain 7-day average error, so you can see whether the weather adjustment
+improves it.
 
 The battery model starts full at 07:00 with a 200 W baseload. The longest
 heating run is one continuous period at 800 W total, with start and end times
