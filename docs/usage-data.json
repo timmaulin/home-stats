@@ -1,5 +1,5 @@
 {
-  "updated": "Sun 29 Nov 2026 01:57",
+  "updated": "Mon 30 Nov 2026 02:37",
   "gas_conversion": {
     "volume_correction": 1.02264,
     "calorific_value_mj_m3": 39.0
@@ -4405,9 +4405,15 @@
     },
     {
       "date": "2026-11-28",
+      "electricity_kwh": 13.601,
+      "gas_kwh": 35.751,
+      "temperature_c": 5.0
+    },
+    {
+      "date": "2026-11-29",
       "electricity_kwh": null,
       "gas_kwh": null,
-      "temperature_c": 5.0
+      "temperature_c": 5.9
     }
   ]
 }
