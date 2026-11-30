@@ -4,8 +4,11 @@ from unittest.mock import patch
 
 from usage import (
     build_daily_data,
+    build_usage_forecast,
     fetch_consumption,
     fetch_weather,
+    fetch_weather_forecast,
+    fit_usage_model,
     gas_m3_to_kwh,
     history_bounds,
     merge_history,
@@ -61,6 +64,40 @@ class UsageTest(unittest.TestCase):
         rows = merge_history([{"date": "2026-01-01", "electricity_kwh": 5}], refreshed)
         self.assertEqual(rows[0]["electricity_kwh"], 5)
         self.assertEqual(rows[0]["sunshine_hours"], 3.5)
+
+    def test_prediction_learns_heating_and_sunshine_effects(self):
+        rows = []
+        for i in range(60):
+            temperature, sunshine = i % 20 - 2, i % 7
+            gas = 3 + 2 * max(0, 12 - temperature)
+            electricity = 6 - 0.5 * sunshine
+            rows.append({"date": f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", "temperature_c": temperature,
+                         "sunshine_hours": sunshine, "gas_kwh": gas, "electricity_kwh": electricity})
+        gas_model = fit_usage_model(rows, "gas_kwh")
+        self.assertEqual(gas_model["base_c"], 12)
+        self.assertAlmostEqual(gas_model["per_heating_degree"], 2, places=2)
+        forecast = build_usage_forecast(rows, [
+            {"date": "2026-12-01", "temperature_c": 2, "sunshine_hours": 4},
+            {"date": "2026-12-02", "temperature_c": None, "sunshine_hours": 4},
+        ])
+        self.assertEqual(forecast["days"][0]["gas_kwh"], 23)
+        self.assertEqual(forecast["days"][0]["electricity_kwh"], 4)
+        self.assertEqual(forecast["days"][0]["total_kwh"], 27)
+        self.assertIsNone(forecast["days"][1]["total_kwh"])
+
+    def test_prediction_needs_enough_history(self):
+        rows = [{"date": "2026-01-01", "temperature_c": 5, "sunshine_hours": 1, "gas_kwh": 10}] * 10
+        self.assertIsNone(fit_usage_model(rows, "gas_kwh"))
+
+    @patch("usage.requests.get")
+    def test_weather_forecast_falls_back_to_max_min_temperature(self, get):
+        get.return_value.json.return_value = {"daily": {
+            "time": ["2026-12-01"], "temperature_2m_max": [8.0],
+            "temperature_2m_min": [2.0], "sunshine_duration": [7200],
+        }}
+        self.assertEqual(fetch_weather_forecast(51.5, -0.1), [
+            {"date": "2026-12-01", "temperature_c": 5.0, "sunshine_hours": 2.0}
+        ])
 
     def test_selects_first_property_with_meters(self):
         account = {

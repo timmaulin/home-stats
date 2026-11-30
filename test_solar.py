@@ -14,8 +14,8 @@ class ForecastTest(unittest.TestCase):
             for i in range(12)
         }
         metrics = daily_metrics(slots, start.date())
-        self.assertEqual(metrics["obstruction"], {"start": "10:00", "end": "13:00"})
-        self.assertEqual(metrics["total_kwh"], 0.0)
+        self.assertIsNone(metrics["obstruction"])
+        self.assertEqual(metrics["total_kwh"], 2.7)
         heating = metrics["battery"]["heating"]
         self.assertLessEqual(heating["expected"]["hours"], 5)
         self.assertEqual(heating["cloudy"]["hours"], 2.5)
@@ -28,8 +28,8 @@ class ForecastTest(unittest.TestCase):
             for i in range(10)
         }
         metrics = daily_metrics(slots, start.date(), has_cloudy=False)
-        self.assertEqual(metrics["obstruction"], {"start": "09:00", "end": "12:00"})
-        self.assertEqual(metrics["total_kwh"], 1.0)
+        self.assertEqual(metrics["obstruction"], {"start": "09:00", "end": "10:00"})
+        self.assertEqual(metrics["total_kwh"], 1.8)
         self.assertIsNone(metrics["battery"])
 
     def test_full_sun_allows_the_entire_heating_window(self):
@@ -50,5 +50,18 @@ class ForecastTest(unittest.TestCase):
         obstruction = obstruction_window(slots)
         self.assertEqual(
             (obstruction[0].strftime("%H:%M"), obstruction[1].strftime("%H:%M")),
-            ("09:00", "12:00"),
+            ("09:00", "10:00"),
         )
+
+    def test_shade_is_three_hours_but_always_clears_by_ten(self):
+        from solar import obstruction_window
+
+        def shade(hour, minute):
+            first = datetime(2026, 12, 20, hour, minute, tzinfo=TZ)
+            window = obstruction_window({first: {"Roof panels": {"est": 50}}})
+            return window and (window[0].strftime("%H:%M"), window[1].strftime("%H:%M"))
+
+        self.assertEqual(shade(6, 30), ("06:00", "09:00"))
+        self.assertEqual(shade(7, 30), ("07:00", "10:00"))
+        self.assertEqual(shade(8, 0), ("08:00", "10:00"))
+        self.assertIsNone(shade(10, 0))

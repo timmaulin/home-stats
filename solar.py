@@ -38,6 +38,8 @@ END_HOUR = 13          # next Cosy slot
 BASELOAD_START_HOUR = 7
 BASELOAD_W = 200
 OBSTRUCTION_HOURS = 3
+# Houses block the sun until this hour, so later hours are never treated as shaded.
+OBSTRUCTION_CLEAR_HOUR = 10
 SCENARIOS = [
     ("Baseload only", BASELOAD_W),
     ("Heat pump running", 800),
@@ -105,7 +107,10 @@ def obstruction_window(slots):
         first_positive.hour,
         tzinfo=TZ,
     )
-    obstruction_end = obstruction_start + timedelta(hours=OBSTRUCTION_HOURS)
+    clear_at = obstruction_start.replace(hour=OBSTRUCTION_CLEAR_HOUR)
+    obstruction_end = min(obstruction_start + timedelta(hours=OBSTRUCTION_HOURS), clear_at)
+    if obstruction_end <= obstruction_start:
+        return None
     return obstruction_start, obstruction_end
 
 
@@ -271,6 +276,13 @@ HTML = """<!doctype html>
  #load-settings input{width:110px;min-height:44px;font:inherit;padding:8px}
  @media(max-width:480px){body{padding:12px}.card{flex-basis:100%}.chart-wrap{height:300px}}
  @media(min-width:700px){.chart-wrap{height:360px}}
+ .weather{display:flex;gap:14px;flex-wrap:wrap;margin:-4px 0 4px;color:#555}
+ .weather b{color:#222}
+ .prediction .card{flex:1 1 180px}
+ .prediction .label{display:block;color:#666;font-size:.9rem;margin-bottom:4px}
+ .prediction .elec{border-top:3px solid #2f7dd1}
+ .prediction .gas{border-top:3px solid #e08a3c}
+ .prediction .all{border-top:3px solid #69727d}
  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style></head><body>
 <nav><a href="usage.html">Past energy usage →</a></nav>
@@ -281,6 +293,16 @@ HTML = """<!doctype html>
 <div class="big" id="tot"></div>
 <small id="shade"></small>
 <div class="chart-wrap"><canvas id="chart"></canvas></div>
+<section class="prediction" id="prediction" hidden>
+  <h2>Predicted home energy use</h2>
+  <div class="weather" id="prediction-weather"></div>
+  <div class="cards">
+    <div class="card elec"><span class="label">Electricity import</span><span class="big" id="predicted-electricity"></span></div>
+    <div class="card gas"><span class="label">Gas</span><span class="big" id="predicted-gas"></span></div>
+    <div class="card all"><span class="label">Total</span><span class="big" id="predicted-total"></span></div>
+  </div>
+  <small id="prediction-note"></small>
+</section>
 <h2>Battery (<span id="bat"></span>)</h2>
 <div class="cards" id="cards"></div>
 <hr>
@@ -386,8 +408,33 @@ function liveBatteryCards(d,baseload,heatPump){
       '<small class="battery-cloudy"><b>Longest heating run:</b> '+fmtRun(heatRun)+'</small>':'')+
     '</div>').join('');
 }
+let usageForecast=null;
+const kwh=v=>v==null?'—':'~'+v.toFixed(1)+' kWh';
+function renderPrediction(d){
+  const section=document.getElementById('prediction');
+  const day=usageForecast&&usageForecast.days.find(x=>x.date===d.date);
+  if(!day||day.total_kwh==null){section.hidden=true;return;}
+  section.hidden=false;
+  document.getElementById('prediction-weather').innerHTML=
+    '<span>Forecast average temperature <b>'+day.temperature_c.toFixed(1)+' °C</b></span>'+
+    '<span>Sunshine <b>'+day.sunshine_hours.toFixed(1)+' h</b></span>';
+  document.getElementById('predicted-electricity').textContent=kwh(day.electricity_kwh);
+  document.getElementById('predicted-gas').textContent=kwh(day.gas_kwh);
+  document.getElementById('predicted-total').textContent=kwh(day.total_kwh);
+  const m=usageForecast.models;
+  document.getElementById('prediction-note').textContent=
+    'Estimated from '+m.electricity.training_days+' days of your usage since '+
+    new Date(m.electricity.training_from+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+
+    ' using temperature and sunshine. Typical daily error: electricity ±'+m.electricity.typical_error_kwh+
+    ' kWh, gas ±'+m.gas.typical_error_kwh+' kWh.';
+}
+fetch('usage-data.json').then(r=>r.ok?r.json():null).then(u=>{
+  usageForecast=u&&u.forecast&&u.forecast.models.electricity&&u.forecast.models.gas?u.forecast:null;
+  if(D.days.length) renderPrediction(D.days[sel.value]);
+}).catch(()=>{});
 function render(i){
   const d=D.days[i];
+  renderPrediction(d);
   const obstruction=d.obstruction;
   document.getElementById('tot').textContent = d.total_kwh.toFixed(1)+' kWh expected';
   document.getElementById('shade').textContent = obstruction ?

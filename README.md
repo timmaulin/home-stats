@@ -35,9 +35,18 @@ to use a different calorific value. Because this repository is public, the
 generated daily usage totals are public too; do not enable the usage page if
 those values are private.
 
-The solar forecast's daily kWh excludes the first three full hours starting at
-the first positive Solcast reading in the morning. Grey chart bars overlap that
-assumed shade period, so sunrise and seasonal changes move it automatically.
+The solar forecast's daily kWh excludes up to three full hours starting at
+the first positive Solcast reading in the morning, but shade always ends at
+10:00 (houses block the low sun until then). Grey chart bars overlap that
+assumed shade period. Change `OBSTRUCTION_HOURS` or `OBSTRUCTION_CLEAR_HOUR`
+in `solar.py` to tune it.
+
+The solar page also predicts the day's home electricity import and gas use
+from the Open-Meteo temperature and sunshine forecast. `usage.py` fits
+`use = a + b × max(0, base − temperature) + c × sunshine hours` to the latest
+365 days of usage for each fuel. It searches for the base temperature
+because the heat pump and boiler start heating at different temperatures. The page
+shows the model's typical daily error alongside the prediction.
 
 The battery model starts full at 07:00 with a 200 W baseload. The longest
 heating run is one continuous period at 800 W total, with start and end times

@@ -20,6 +20,11 @@ GAS_CALORIFIC_VALUE_MJ_M3 = float(
 )
 GAS_VOLUME_CORRECTION = 1.02264
 MJ_PER_KWH = 3.6
+FORECAST_DAYS = 7
+# Train on the latest year only, so the model reflects the current heating setup.
+PREDICTION_TRAINING_DAYS = 365
+MIN_TRAINING_DAYS = 30
+HEATING_BASES_C = [base / 2 for base in range(16, 41)]
 
 
 def octopus_get(path_or_url, api_key, **kwargs):
@@ -153,6 +158,135 @@ def fetch_weather(latitude, longitude, start_day, end_day):
     return temperature_by_day, sunshine_by_day
 
 
+def fetch_weather_forecast(latitude, longitude, days=FORECAST_DAYS):
+    response = requests.get(
+        "https://api.open-meteo.com/v1/forecast",
+        params={
+            "latitude": latitude,
+            "longitude": longitude,
+            "daily": "temperature_2m_mean,temperature_2m_max,temperature_2m_min,sunshine_duration",
+            "timezone": "Europe/London",
+            "forecast_days": days,
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+    daily = response.json().get("daily", {})
+    count = len(daily.get("time", []))
+    column = lambda name: daily.get(name) or [None] * count
+    forecast = []
+    for day, mean, high, low, seconds in zip(
+        daily.get("time", []),
+        column("temperature_2m_mean"),
+        column("temperature_2m_max"),
+        column("temperature_2m_min"),
+        column("sunshine_duration"),
+    ):
+        if mean is None and high is not None and low is not None:
+            mean = (high + low) / 2
+        forecast.append({
+            "date": day,
+            "temperature_c": None if mean is None else round(mean, 1),
+            "sunshine_hours": None if seconds is None else round(seconds / 3600, 2),
+        })
+    return forecast
+
+
+def solve_least_squares(features, targets):
+    size = len(features[0])
+    matrix = [
+        [sum(row[i] * row[j] for row in features) for j in range(size)]
+        + [sum(row[i] * target for row, target in zip(features, targets))]
+        for i in range(size)
+    ]
+    for col in range(size):
+        pivot = max(range(col, size), key=lambda r: abs(matrix[r][col]))
+        matrix[col], matrix[pivot] = matrix[pivot], matrix[col]
+        if abs(matrix[col][col]) < 1e-12:
+            return None
+        for r in range(size):
+            if r != col:
+                factor = matrix[r][col] / matrix[col][col]
+                matrix[r] = [a - factor * b for a, b in zip(matrix[r], matrix[col])]
+    return [matrix[i][size] / matrix[i][i] for i in range(size)]
+
+
+def predict_usage(model, temperature_c, sunshine_hours):
+    if model is None or temperature_c is None or sunshine_hours is None:
+        return None
+    heating = max(0.0, model["base_c"] - temperature_c)
+    value = (
+        model["intercept"]
+        + model["per_heating_degree"] * heating
+        + model["per_sunshine_hour"] * sunshine_hours
+    )
+    return round(max(0.0, value), 1)
+
+
+def fit_usage_model(rows, field):
+    """Fit use = a + b * max(0, base - temperature) + c * sunshine.
+
+    The heating base temperature is chosen by search because a hybrid heat pump and
+    boiler start heating at different temperatures.
+    """
+    points = [
+        (row["temperature_c"], row["sunshine_hours"], row[field])
+        for row in rows[-PREDICTION_TRAINING_DAYS:]
+        if None not in (row.get("temperature_c"), row.get("sunshine_hours"), row.get(field))
+    ]
+    if len(points) < MIN_TRAINING_DAYS:
+        return None
+    targets = [use for _, _, use in points]
+    mean = sum(targets) / len(targets)
+    total_variance = sum((use - mean) ** 2 for use in targets)
+    best = None
+    for base in HEATING_BASES_C:
+        features = [[1.0, max(0.0, base - temp), sun] for temp, sun, _ in points]
+        coefficients = solve_least_squares(features, targets)
+        if coefficients is None:
+            continue
+        model = {
+            "base_c": base,
+            "intercept": coefficients[0],
+            "per_heating_degree": coefficients[1],
+            "per_sunshine_hour": coefficients[2],
+        }
+        errors = [
+            predict_usage(model, temp, sun) - use for temp, sun, use in points
+        ]
+        squared = sum(error ** 2 for error in errors)
+        if best is None or squared < best[0]:
+            best = (squared, model, errors)
+    if best is None:
+        return None
+    squared, model, errors = best
+    return {
+        **{key: round(value, 3) for key, value in model.items()},
+        "r2": round(1 - squared / total_variance, 2) if total_variance else 0.0,
+        "typical_error_kwh": round(sum(abs(e) for e in errors) / len(errors), 1),
+        "training_days": len(points),
+        "training_from": rows[-PREDICTION_TRAINING_DAYS:][0]["date"],
+    }
+
+
+def build_usage_forecast(rows, weather_forecast):
+    models = {
+        "electricity": fit_usage_model(rows, "electricity_kwh"),
+        "gas": fit_usage_model(rows, "gas_kwh"),
+    }
+    days = []
+    for day in weather_forecast:
+        electricity = predict_usage(models["electricity"], day["temperature_c"], day["sunshine_hours"])
+        gas = predict_usage(models["gas"], day["temperature_c"], day["sunshine_hours"])
+        days.append({
+            **day,
+            "electricity_kwh": electricity,
+            "gas_kwh": gas,
+            "total_kwh": None if electricity is None or gas is None else round(electricity + gas, 1),
+        })
+    return {"models": models, "days": days}
+
+
 def build_daily_data(start_day, end_day, electricity, gas, temperatures, sunshine=None):
     sunshine = sunshine or {}
     rows = []
@@ -246,6 +380,11 @@ def main():
         weather_start, end_day, electricity, gas, temperatures, sunshine
     )
     rows = merge_history(existing_rows, refreshed_rows)
+    try:
+        forecast = build_usage_forecast(rows, fetch_weather_forecast(latitude, longitude))
+    except requests.RequestException as exc:
+        print(f"::warning::Usage prediction skipped: weather forecast unavailable ({exc})")
+        forecast = None
 
     data = {
         "updated": datetime.now(TZ).strftime("%a %d %b %Y %H:%M"),
@@ -255,6 +394,8 @@ def main():
         },
         "days": rows,
     }
+    if forecast:
+        data["forecast"] = forecast
     OUT_DIR.mkdir(exist_ok=True)
     (OUT_DIR / "usage-data.json").write_text(json.dumps(data, indent=2) + "\n")
     print(f"Wrote {len(rows)} usage days to {OUT_DIR}/usage-data.json")
