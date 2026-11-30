@@ -34,11 +34,13 @@
 <small id="updated">Loading...</small>
 <p class="note">Forecasts are saved before the day starts and never rewritten. Actual usage appears automatically when Octopus supplies it, usually two days later. Nothing is counted as zero while waiting.</p>
 <div class="controls">
+  <label>Source <select id="source"><option value="live">Saved forecasts</option><option value="reconstructed">Historical replay</option></select></label>
   <label>Fuel <select id="fuel"><option value="electricity">Electricity</option><option value="gas">Gas</option><option value="total">Total energy</option></select></label>
   <label>Forecast made <select id="lead"><option value="1">Day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="4">4 days before</option><option value="5">5 days before</option><option value="6">6 days before</option></select></label>
   <label>Show <select id="range"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All history</option></select></label>
 </div>
 <p id="status" role="status"></p>
+<p class="note" id="replay-note" hidden>Historical replay: the same model is retrained using only usage available at the time, assuming a two-day meter delay. Weather is the recorded temperature and sunshine, not the forecast originally issued. These are reconstructed estimates, not genuine saved forecasts, and their errors exclude weather forecast error.</p>
 <div class="cards">
   <div class="card"><small>Days compared</small><strong class="big" id="compared">0</strong><small id="pending"></small></div>
   <div class="card"><small>Average absolute error</small><strong class="big" id="mae">-</strong><small>Mean distance from actual use</small></div>
@@ -78,7 +80,10 @@ function metric(row, fuel, baseline = false){
 function render(){
   const fuel = $('fuel').value, lead = Number($('lead').value);
   const saved = new Map();
+  const reconstructed = $('source').value === 'reconstructed';
+  $('replay-note').hidden = !reconstructed;
   for(const record of predictions){
+    if(Boolean(record.reconstructed) !== reconstructed) continue;
     const issuedDay = londonDay(record.issued_at);
     const daysBefore = (Date.parse(record.date) - Date.parse(issuedDay)) / 86400000;
     if(daysBefore !== lead) continue;
@@ -110,7 +115,7 @@ function render(){
     const tr = document.createElement('tr');
     const cells = [
       shortDate(row.date),
-      new Date(row.issued_at).toLocaleString('en-GB', {timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short'}),
+      (row.reconstructed ? 'Simulated: ' : '') + new Date(row.issued_at).toLocaleString('en-GB', {timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short'}),
       fmt(row.predicted), row.actual == null ? 'Awaiting usage' : fmt(row.actual),
       row.predicted == null || row.actual == null ? '-' : signed(row.predicted - row.actual),
       fmt(row.baseline)
@@ -158,7 +163,7 @@ Promise.all(['prediction-history.json', 'usage-data.json'].map(async path => {
   predictions = history.predictions;
   usage = actuals;
   $('updated').textContent = 'Usage updated ' + usage.updated;
-  for(const id of ['fuel', 'lead', 'range']) $(id).addEventListener('change', render);
+  for(const id of ['source', 'fuel', 'lead', 'range']) $(id).addEventListener('change', render);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   render();
 }).catch(error => {

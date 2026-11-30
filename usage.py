@@ -441,6 +441,38 @@ def archive_predictions(existing, forecast, issued_at):
     return [records[key] for key in sorted(records)]
 
 
+def reconstruct_predictions(existing, rows, end_day):
+    """Replay seven day-before predictions, assuming readings arrive two days later."""
+    records = list(existing)
+    by_date = {row["date"]: row for row in rows}
+    for offset in range(6, -1, -1):
+        target = end_day - timedelta(days=offset)
+        if any(row["date"] == target.isoformat() for row in records):
+            continue
+        weather = by_date.get(target.isoformat())
+        if weather is None or weather.get("temperature_c") is None or weather.get("sunshine_hours") is None:
+            raise RuntimeError(f"Missing historical weather for {target}")
+        issued_day = target - timedelta(days=1)
+        latest_known = issued_day - timedelta(days=2)
+        available = [row for row in rows if row["date"] <= latest_known.isoformat()]
+        forecast = build_usage_forecast(available, [{
+            "date": target.isoformat(),
+            "temperature_c": weather["temperature_c"],
+            "sunshine_hours": weather["sunshine_hours"],
+        }])
+        issued_at = datetime.combine(issued_day, datetime.min.time(), tzinfo=TZ).replace(hour=21, minute=2)
+        replay = archive_predictions([], forecast, issued_at)
+        if not replay:
+            raise RuntimeError(f"Insufficient prior usage to reconstruct {target}")
+        replay[0].update({
+            "reconstructed": True,
+            "weather_source": "recorded weather, not an archived forecast",
+            "reconstructed_at": datetime.now(TZ).isoformat(),
+        })
+        records.extend(replay)
+    return sorted(records, key=lambda row: (row["issued_at"], row["date"]))
+
+
 def main():
     api_key = os.environ.get("OCTOPUS_API_KEY")
     account_number = os.environ.get("OCTOPUS_ACCOUNT_NUMBER")
@@ -509,4 +541,18 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backfill-predictions", action="store_true",
+                        help="Reconstruct the last seven complete days using saved usage and recorded weather")
+    args = parser.parse_args()
+    if args.backfill_predictions:
+        history_path = OUT_DIR / "prediction-history.json"
+        saved = json.loads(history_path.read_text())["predictions"]
+        rows = json.loads((OUT_DIR / "usage-data.json").read_text())["days"]
+        records = reconstruct_predictions(saved, rows, datetime.now(TZ).date() - timedelta(days=1))
+        history_path.write_text(json.dumps({"predictions": records}, indent=2) + "\n")
+        print(f"Saved {len(records)} archived and reconstructed predictions")
+    else:
+        main()

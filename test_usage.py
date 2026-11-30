@@ -5,6 +5,7 @@ from unittest.mock import patch
 from usage import (
     TZ,
     archive_predictions,
+    reconstruct_predictions,
     build_daily_data,
     build_usage_forecast,
     fetch_consumption,
@@ -22,6 +23,27 @@ from usage import (
 
 
 class UsageTest(unittest.TestCase):
+    @patch("usage.build_usage_forecast")
+    def test_historical_replay_excludes_future_usage_and_keeps_saved_predictions(self, build):
+        rows = self.synthetic_history()
+        def forecast(available, weather):
+            return {
+                "method": "test", "latest_reading": {}, "training_from": "2025-09-15",
+                "days": [{**weather[0], "electricity_kwh": 5, "gas_kwh": 10}],
+            }
+        build.side_effect = forecast
+        existing = [{"date": rows[-1]["date"], "issued_at": "2026-01-27T21:02:00+00:00",
+                     "electricity_kwh": 99}]
+        result = reconstruct_predictions(existing, rows, date.fromisoformat(rows[-1]["date"]))
+        self.assertEqual(len(result), 7)
+        self.assertIn(existing[0], result)
+        self.assertEqual(sum(bool(row.get("reconstructed")) for row in result), 6)
+        for call in build.call_args_list:
+            available, weather = call.args
+            cutoff = date.fromisoformat(weather[0]["date"]) - timedelta(days=3)
+            self.assertTrue(all(row["date"] <= cutoff.isoformat() for row in available))
+        self.assertEqual(reconstruct_predictions(result, rows, date.fromisoformat(rows[-1]["date"])), result)
+
     def test_prediction_archive_freezes_only_future_predictions_and_retains_reruns(self):
         forecast = {
             "method": "test", "latest_reading": {"gas": "2026-11-28"},

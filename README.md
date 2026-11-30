@@ -18,6 +18,15 @@ corrections appear automatically. Missing actuals remain pending and are
 excluded from error statistics; total energy requires both fuels. The tracker
 reports real saved-forecast errors, distinct from the model's backtest estimates.
 
+The tracker's **Historical replay** source shows seven reconstructed day-before
+predictions, separately from saved forecasts and their accuracy scores.
+`python usage.py --backfill-predictions` generates them from saved data, retraining
+the same model for each day using only usage through three days before the target
+(a day-before prediction with a two-day meter delay). These use recorded weather,
+not the original weather forecast, so they omit weather forecast error. Simulated
+issue times and reconstruction provenance are explicitly marked. Existing
+predictions are never replaced; rerunning does not duplicate past entries.
+
 To enable the usage page, add these repository Actions secrets:
 
 - `OCTOPUS_API_KEY`: an Octopus API key from the account developer settings.
