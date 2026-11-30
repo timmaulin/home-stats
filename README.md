@@ -77,12 +77,12 @@ been available beforehand. The page shows that typical error next to the
 plain 7-day average error, so you can see whether the weather adjustment
 improves it.
 
-The battery model starts full at 07:00 with a 200 W baseload. The longest
-heating run is one continuous period at 800 W total, with start and end times
-on half-hour boundaries between 08:00 and 13:00. Solar supplies the load first,
-and any surplus can recharge the battery. On the solar page, the heat pump and
-baseload battery estimates appear above the usage prediction; their load settings
-are grouped with the estimates.
+The battery model starts full at 07:00 with a 200 W baseload. The solar page's
+battery card shows the time to start the heat pump (on half-hour boundaries from
+08:00): the earliest start at which the battery still lasts until 13:00 with the
+heat pump on at 800 W until then, and the % charge left at 13:00. The baseload
+and heat pump assumptions sit beside it and can be edited. Solar supplies the
+load first, and any surplus can recharge the battery.
 
 For each 30-minute slot:
 
@@ -91,5 +91,5 @@ For each 30-minute slot:
 `battery_change = (solar - load) * 0.90 * 0.5` for charging
 
 Thus 200 W for 1 hour draws 0.11 kWh from the battery. 800 W for 1 hour draws
-0.44 kWh if there is no solar. The search tries every continuous 800 W window
-and chooses the longest window that never empties the battery before 13:00.
+0.44 kWh if there is no solar. The page tries each half-hour start and picks the
+earliest one that never empties the battery before 13:00.

@@ -6,35 +6,45 @@ const vm = require('node:vm');
 const html = fs.readFileSync('docs/index.html', 'utf8');
 const script = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1];
 
-test('battery estimates and settings precede the prediction', () => {
-  assert.ok(html.indexOf('id="cards"') < html.indexOf('id="load-settings"'));
+test('start-time card and assumptions precede the prediction', () => {
+  assert.ok(html.indexOf('id="heat-start"') < html.indexOf('id="load-settings"'));
   assert.ok(html.indexOf('id="load-settings"') < html.indexOf('id="prediction"'));
-  assert.doesNotMatch(html, /Longest heating run:/);
+  assert.doesNotMatch(html.slice(0, html.indexOf('const D =')), /Baseload only|Longest heating run/);
 });
 
-test('heat pump and baseload estimates update when settings change', () => {
+function load(solar) {
   const elements = {};
   const element = id => elements[id] ||= {
     id, value: id === 'day' ? '0' : '', innerHTML: '', textContent: '',
     add() {},
     addEventListener(event, callback) { this[event] = callback; },
   };
-  class Chart {
-    destroy() {}
-  }
   const context = {
-    document: {getElementById: element}, Chart,
+    document: {getElementById: element}, Chart: class { destroy() {} },
     Option: function() {},
     localStorage: {getItem: () => null, setItem() {}},
     fetch: () => new Promise(() => {}),
   };
-  vm.runInNewContext(script, context);
-  const cards = element('cards').innerHTML;
-  assert.ok(cards.indexOf('Heat pump running') < cards.indexOf('Baseload only'));
-  assert.match(cards, /Heat pump running \(800 W\)/);
-  assert.match(cards, /With heating from 08:00/);
-  assert.match(cards, /Baseload only \(200 W\)/);
-  element('heat-pump-input').value = '200';
+  vm.runInNewContext(script.replace(/const D = .*;\n/, 'const D = ' + JSON.stringify({
+    updated: 'x', battery_wh: 3000, baseload_w: 200, heat_pump_w: 800, baseload_start: '07:00',
+    window: '08:00-13:00', panels: ['Roof panels'],
+    days: [{date: '2026-12-01', label: 'Tue', total_kwh: 0, obstruction: null,
+      hours: Array.from({length: 6}, (_, i) => ({hour: String(7 + i).padStart(2, '0') + ':00', total: solar}))}],
+  }) + ';\n'), context);
+  return element;
+}
+
+test('shows the earliest heat pump start that lasts to 13:00 with charge left', () => {
+  const element = load(0);
+  assert.equal(element('heat-start').textContent, '10:30');
+  assert.match(element('heat-left').innerHTML, /<b>\d+%<\/b> left at 13:00/);
+  element('heat-pump-input').value = '400';
   element('heat-pump-input').input();
-  assert.match(element('cards').innerHTML, /Heat pump running \(200 W\).*With heating from 08:00/);
+  assert.equal(element('heat-start').textContent, '08:00');
+});
+
+test('strong sun lets the heat pump start at the opening of the window', () => {
+  const element = load(5000);
+  assert.equal(element('heat-start').textContent, '08:00');
+  assert.match(element('heat-left').innerHTML, /100%/);
 });

@@ -13,23 +13,22 @@
  .big{font-size:clamp(1.2rem,4vw,1.4rem);font-weight:600}
  .chart-wrap{position:relative;width:100%;height:280px;margin:16px 0}
  small{color:#666}
- .battery-name{display:block;font-size:.95rem;margin-bottom:8px}
- .battery-result{display:block;line-height:1.25}
- .battery-cloudy{display:block;margin-top:8px;font-size:.9rem}
- #load-settings{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 16px}
- #load-settings label{display:flex;align-items:center;gap:6px}
- #load-settings input{width:90px;min-height:44px;font:inherit;padding:8px}
- .settings-title{font-size:1rem;margin:12px 0 0}
+ .battery-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:center}
+ .battery-card .label{display:block;color:#666;font-size:.9rem;margin-bottom:2px}
+ .battery-card .start{font-size:clamp(2rem,9vw,2.8rem);font-weight:700;line-height:1.1}
+ .battery-card .left{margin-top:4px;font-size:1.05rem}
+ .battery-card .left b{font-size:1.25rem}
+ .assumptions{display:grid;gap:8px;border-left:1px solid #e5e7eb;padding-left:20px}
+ .assumptions label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#555;font-size:.9rem}
+ .assumptions input{width:84px;min-height:40px;font:inherit;padding:6px 8px}
+ .assumptions small{font-size:.8rem}
  @media(max-width:480px){
    body{padding:12px}
    .chart-wrap{height:260px}
-   .battery-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-   .battery-cards .card{padding:10px}
-   .battery-cards .big{font-size:1.1rem}
-   #load-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-   #load-settings label{flex-wrap:wrap}
-   #load-settings label span{width:100%}
-   #load-settings input{width:min(90px,75%)}
+   .battery-card{grid-template-columns:1fr;gap:12px;padding:12px}
+   .assumptions{border-left:0;border-top:1px solid #e5e7eb;padding:12px 0 0;grid-template-columns:1fr 1fr}
+   .assumptions label{flex-direction:column;align-items:flex-start;gap:4px}
+   .assumptions small{grid-column:1/-1}
  }
  @media(min-width:700px){.chart-wrap{height:360px}}
  .weather{display:flex;gap:14px;flex-wrap:wrap;margin:-4px 0 4px;color:#555}
@@ -50,16 +49,22 @@
 <small id="shade"></small>
 <div class="chart-wrap"><canvas id="chart"></canvas></div>
 <h2>Battery (<span id="bat"></span>)</h2>
-<div class="cards battery-cards" id="cards"></div>
-<h3 class="settings-title">Battery load settings</h3>
-<form id="load-settings">
-  <label><span>Baseload</span>
-    <input id="baseload-input" type="number" min="0" step="10" value="200" inputmode="numeric"> W
-  </label>
-  <label><span>Heat pump</span>
-    <input id="heat-pump-input" type="number" min="0" step="10" value="800" inputmode="numeric"> W
-  </label>
-</form>
+<div class="card battery-card">
+  <div>
+    <span class="label">Time to start heat pump</span>
+    <div class="start" id="heat-start"></div>
+    <div class="left" id="heat-left"></div>
+  </div>
+  <form class="assumptions" id="load-settings">
+    <label><span>Baseload (W)</span>
+      <input id="baseload-input" type="number" min="0" step="10" value="200" inputmode="numeric">
+    </label>
+    <label><span>Heat pump (W)</span>
+      <input id="heat-pump-input" type="number" min="0" step="10" value="800" inputmode="numeric">
+    </label>
+    <small>Battery empties by 13:00</small>
+  </form>
+</div>
 <section class="prediction" id="prediction" hidden>
   <h2>Predicted home energy use</h2>
   <div class="weather" id="prediction-weather"></div>
@@ -81,13 +86,6 @@ document.getElementById('upd').textContent = 'Updated ' + D.updated +
 const [heatStart,end] = D.window.split('-');
 D.days.forEach((d,i)=>sel.add(new Option(d.label,i)));
 let chart;
-function fmt(r){
-  if(r.empty){
-    const h=Math.floor(r.hours), m=Math.round((r.hours-h)*60);
-    return 'Empty at '+r.empty_at+' ('+h+'h '+m+'m)';
-  }
-  return 'Lasts to '+D.window.split('-')[1]+', '+r.remaining_pct+'% left';
-}
 function simulateLoads(solar, loads){
   let energy=D.battery_wh;
   for(let i=0;i<solar.length;i++){
@@ -118,21 +116,26 @@ function liveBatteryCards(d,baseload,heatPump){
       solar.push(shaded?0:watts);
     }
   }
-  const baseLoads=Array(12).fill(baseload);
-  const heatLoads=baseLoads.map((load,i)=>i>=2?heatPump:load);
-  const base=simulateLoads(solar,baseLoads);
-  const heat=simulateLoads(solar,heatLoads);
-  const battery=d.battery;
-  const scenarios=[
-    {name:'Heat pump running',load_w:heatPump,expected:heat,heating:true,cloudy:battery&&battery.scenarios&&battery.scenarios[1]?battery.scenarios[1].cloudy:null},
-    {name:'Baseload only',load_w:baseload,expected:base,cloudy:battery&&battery.scenarios&&battery.scenarios[0]?battery.scenarios[0].cloudy:null}
-  ];
-  document.getElementById('cards').innerHTML=scenarios.map(b=>
-    '<div class="card"><b class="battery-name">'+b.name+' ('+b.load_w+' W)</b>'+
-    (b.heating?'<small>With heating from '+heatStart+'</small>':'')+
-    '<span class="battery-result big">'+fmt(b.expected)+'</span>'+
-    (b.cloudy?'<small class="battery-cloudy">Saved cloudy case (P10): '+fmt(b.cloudy)+'</small>':'')+
-    '</div>').join('');
+  const startEl=document.getElementById('heat-start'), leftEl=document.getElementById('heat-left');
+  // Earliest half-hour start (from the heating window) that still lasts until 13:00.
+  for(let slot=2;slot<=12;slot++){
+    const loads=solar.map((_,i)=>i>=slot?heatPump:baseload);
+    const r=simulateLoads(solar,loads);
+    if(!r.empty){
+      if(slot===12){
+        startEl.textContent='Not needed';
+        leftEl.innerHTML='<b>'+r.remaining_pct+'%</b> left at '+end;
+      }else{
+        const minutes=7*60+slot*30;
+        startEl.textContent=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+        leftEl.innerHTML='<b>'+r.remaining_pct+'%</b> left at '+end;
+      }
+      return;
+    }
+  }
+  const none=simulateLoads(solar,Array(12).fill(baseload));
+  startEl.textContent='Too late';
+  leftEl.textContent='Baseload alone empties the battery at '+none.empty_at;
 }
 let usageForecast=null;
 const kwh=v=>v==null?'—':'~'+v.toFixed(1)+' kWh';
