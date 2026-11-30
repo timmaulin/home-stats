@@ -3,6 +3,8 @@ from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 from usage import (
+    TZ,
+    archive_predictions,
     build_daily_data,
     build_usage_forecast,
     fetch_consumption,
@@ -20,6 +22,34 @@ from usage import (
 
 
 class UsageTest(unittest.TestCase):
+    def test_prediction_archive_freezes_only_future_predictions_and_retains_reruns(self):
+        forecast = {
+            "method": "test", "latest_reading": {"gas": "2026-11-28"},
+            "training_from": "2025-09-15",
+            "days": [
+                {"date": "2026-11-30", "electricity_kwh": 10, "gas_kwh": 20},
+                {"date": "2026-12-01", "electricity_kwh": 0, "gas_kwh": 20},
+                {"date": "2026-12-02", "electricity_kwh": None, "gas_kwh": None},
+            ],
+        }
+        issued = datetime(2026, 11, 30, 21, tzinfo=TZ)
+        saved = archive_predictions([], forecast, issued)
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["date"], "2026-12-01")
+        forecast["days"][1]["gas_kwh"] = 30
+        self.assertEqual(archive_predictions(saved, forecast, issued)[0]["gas_kwh"], 20)
+        rerun = archive_predictions(saved, forecast, issued + timedelta(minutes=5))
+        self.assertEqual([r["gas_kwh"] for r in rerun], [20, 30])
+        self.assertEqual(archive_predictions(rerun, None, issued), rerun)
+
+    def test_prediction_archive_uses_london_day_at_summer_midnight(self):
+        issued = datetime(2026, 6, 1, 23, 30, tzinfo=timezone.utc)
+        forecast = {
+            "method": "test", "latest_reading": {}, "training_from": "2025-09-15",
+            "days": [{"date": "2026-06-02", "electricity_kwh": 5}],
+        }
+        self.assertEqual(archive_predictions([], forecast, issued), [])
+
     def test_history_window_is_two_years(self):
         start, end = history_bounds(date(2026, 11, 24))
         self.assertEqual(start, date(2024, 11, 25))

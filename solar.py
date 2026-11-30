@@ -285,7 +285,7 @@ HTML = """<!doctype html>
  .prediction .all{border-top:3px solid #69727d}
  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style></head><body>
-<nav><a href="usage.html">Past energy usage →</a></nav>
+<nav><a href="usage.html">Past energy usage →</a> · <a href="predictions.html">Prediction tracker</a></nav>
 <h1>Solar forecast</h1>
 <small id="upd"></small><br>
 <label class="sr-only" for="day">Forecast day</label>
@@ -302,6 +302,7 @@ HTML = """<!doctype html>
     <div class="card all"><span class="label">Total</span><span class="big" id="predicted-total"></span></div>
   </div>
   <small id="prediction-note"></small>
+  <p><small><a href="predictions.html">Track saved predictions against actual usage</a></small></p>
 </section>
 <h2>Battery (<span id="bat"></span>)</h2>
 <div class="cards" id="cards"></div>

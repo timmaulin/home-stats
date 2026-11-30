@@ -421,6 +421,26 @@ def weather_start_day(existing_rows, start_day):
     return min([start_day, *saved])
 
 
+def archive_predictions(existing, forecast, issued_at):
+    """Keep immutable snapshots made before the target day starts."""
+    records = {(row["issued_at"], row["date"]): row for row in existing}
+    if forecast:
+        for day in forecast["days"]:
+            if day["date"] <= issued_at.astimezone(TZ).date().isoformat():
+                continue
+            if day.get("electricity_kwh") is None and day.get("gas_kwh") is None:
+                continue
+            record = {
+                **day,
+                "issued_at": issued_at.isoformat(),
+                "method": forecast["method"],
+                "latest_reading": forecast["latest_reading"],
+                "training_from": forecast["training_from"],
+            }
+            records.setdefault((record["issued_at"], record["date"]), record)
+    return [records[key] for key in sorted(records)]
+
+
 def main():
     api_key = os.environ.get("OCTOPUS_API_KEY")
     account_number = os.environ.get("OCTOPUS_ACCOUNT_NUMBER")
@@ -448,6 +468,14 @@ def main():
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
 
+    predictions_path = OUT_DIR / "prediction-history.json"
+    existing_predictions = []
+    if predictions_path.exists():
+        try:
+            existing_predictions = json.loads(predictions_path.read_text())["predictions"]
+        except (json.JSONDecodeError, OSError, KeyError) as exc:
+            raise RuntimeError(f"Could not read prediction history: {exc}") from exc
+
     electricity, gas = fetch_meter_usage(prop, api_key, period_from, period_to)
     latitude, longitude = fetch_coordinates(prop["postcode"])
     # Weather covers all saved history, so older days gain new weather fields.
@@ -474,6 +502,8 @@ def main():
     if forecast:
         data["forecast"] = forecast
     OUT_DIR.mkdir(exist_ok=True)
+    predictions = archive_predictions(existing_predictions, forecast, datetime.now(TZ))
+    predictions_path.write_text(json.dumps({"predictions": predictions}, indent=2) + "\n")
     (OUT_DIR / "usage-data.json").write_text(json.dumps(data, indent=2) + "\n")
     print(f"Wrote {len(rows)} usage days to {OUT_DIR}/usage-data.json")
 

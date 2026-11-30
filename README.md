@@ -1,10 +1,22 @@
 # home-stats
 
-The site has two GitHub Pages views:
+The site has three GitHub Pages views:
 
 - `docs/index.html`: solar forecast and battery estimates.
 - `docs/usage.html`: Octopus electricity and gas use, plotted in kWh with local
   average daily temperature and hours of sunshine.
+- `docs/predictions.html`: saved predictions compared with actual usage as it arrives.
+
+Each usage update appends timestamped future-day forecasts to
+`docs/prediction-history.json`. These snapshots are never overwritten by later
+forecasts, actual readings or model changes. Tracking starts when this feature
+is deployed; historical predictions are not reconstructed. The tracker defaults
+to the forecast saved the day before each usage day, using the latest run on
+that day if there were several. You can compare other calendar-day lead times
+separately. Actuals come from `usage-data.json`, so delayed readings and later
+corrections appear automatically. Missing actuals remain pending and are
+excluded from error statistics; total energy requires both fuels. The tracker
+reports real saved-forecast errors, distinct from the model's backtest estimates.
 
 To enable the usage page, add these repository Actions secrets:
 
