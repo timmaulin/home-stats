@@ -80,7 +80,9 @@ improves it.
 The battery model starts full at 07:00 with a 200 W baseload. The longest
 heating run is one continuous period at 800 W total, with start and end times
 on half-hour boundaries between 08:00 and 13:00. Solar supplies the load first,
-and any surplus can recharge the battery.
+and any surplus can recharge the battery. On the solar page, the heat pump and
+baseload battery estimates appear above the usage prediction; their load settings
+are grouped with the estimates.
 
 For each 30-minute slot:
 

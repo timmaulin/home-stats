@@ -271,10 +271,21 @@ HTML = """<!doctype html>
  .battery-name{display:block;font-size:.95rem;margin-bottom:8px}
  .battery-result{display:block;line-height:1.25}
  .battery-cloudy{display:block;margin-top:8px;font-size:.9rem}
- #load-settings{display:flex;gap:16px;flex-wrap:wrap;padding:12px 0}
+ #load-settings{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 16px}
  #load-settings label{display:flex;align-items:center;gap:6px}
- #load-settings input{width:110px;min-height:44px;font:inherit;padding:8px}
- @media(max-width:480px){body{padding:12px}.card{flex-basis:100%}.chart-wrap{height:300px}}
+ #load-settings input{width:90px;min-height:44px;font:inherit;padding:8px}
+ .settings-title{font-size:1rem;margin:12px 0 0}
+ @media(max-width:480px){
+   body{padding:12px}
+   .chart-wrap{height:260px}
+   .battery-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+   .battery-cards .card{padding:10px}
+   .battery-cards .big{font-size:1.1rem}
+   #load-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+   #load-settings label{flex-wrap:wrap}
+   #load-settings label span{width:100%}
+   #load-settings input{width:min(90px,75%)}
+ }
  @media(min-width:700px){.chart-wrap{height:360px}}
  .weather{display:flex;gap:14px;flex-wrap:wrap;margin:-4px 0 4px;color:#555}
  .weather b{color:#222}
@@ -293,6 +304,17 @@ HTML = """<!doctype html>
 <div class="big" id="tot"></div>
 <small id="shade"></small>
 <div class="chart-wrap"><canvas id="chart"></canvas></div>
+<h2>Battery (<span id="bat"></span>)</h2>
+<div class="cards battery-cards" id="cards"></div>
+<h3 class="settings-title">Battery load settings</h3>
+<form id="load-settings">
+  <label><span>Baseload</span>
+    <input id="baseload-input" type="number" min="0" step="10" value="200" inputmode="numeric"> W
+  </label>
+  <label><span>Heat pump</span>
+    <input id="heat-pump-input" type="number" min="0" step="10" value="800" inputmode="numeric"> W
+  </label>
+</form>
 <section class="prediction" id="prediction" hidden>
   <h2>Predicted home energy use</h2>
   <div class="weather" id="prediction-weather"></div>
@@ -304,18 +326,6 @@ HTML = """<!doctype html>
   <small id="prediction-note"></small>
   <p><small><a href="predictions.html">Track saved predictions against actual usage</a></small></p>
 </section>
-<h2>Battery (<span id="bat"></span>)</h2>
-<div class="cards" id="cards"></div>
-<hr>
-<h2>Battery load settings</h2>
-<form id="load-settings">
-  <label>Baseload
-    <input id="baseload-input" type="number" min="0" step="10" value="200" inputmode="numeric"> W
-  </label>
-  <label>Heat pump
-    <input id="heat-pump-input" type="number" min="0" step="10" value="800" inputmode="numeric"> W
-  </label>
-</form>
 <script>
 const D = __DATA__;
 const sel = document.getElementById('day');
@@ -332,17 +342,6 @@ function fmt(r){
     return 'Empty at '+r.empty_at+' ('+h+'h '+m+'m)';
   }
   return 'Lasts to '+D.window.split('-')[1]+', '+r.remaining_pct+'% left';
-}
-function fmtHours(hours){
-  const h=Math.floor(hours), m=Math.round((hours-h)*60);
-  return h+(m?'h '+m+'m':'h');
-}
-function fmtRun(run){
-  return run.hours ? fmtHours(run.hours)+' ('+run.start+'–'+run.end+')' : '0h';
-}
-function batteryTime(slot){
-  const minutes=7*60+slot*30;
-  return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 }
 function simulateLoads(solar, loads){
   let energy=D.battery_wh;
@@ -362,22 +361,6 @@ function simulateLoads(solar, loads){
   }
   return {empty:false,hours:6,remaining_pct:Math.round(100*energy/D.battery_wh)};
 }
-function longestHeatingRun(solar, baseload, heatPump){
-  const first=2;
-  for(let duration=solar.length-first;duration>0;duration--){
-    for(let start=first;start<=solar.length-duration;start++){
-      const end=start+duration;
-      const loads=[];
-      for(let i=0;i<solar.length;i++){
-        loads.push(i>=start&&i<end?heatPump:baseload);
-      }
-      if(!simulateLoads(solar,loads).empty){
-        return {hours:duration/2,start:batteryTime(start),end:batteryTime(end)};
-      }
-    }
-  }
-  return {hours:0,start:'',end:''};
-}
 function liveBatteryCards(d,baseload,heatPump){
   const obstruction=d.obstruction;
   const solar=[];
@@ -394,19 +377,16 @@ function liveBatteryCards(d,baseload,heatPump){
   const heatLoads=baseLoads.map((load,i)=>i>=2?heatPump:load);
   const base=simulateLoads(solar,baseLoads);
   const heat=simulateLoads(solar,heatLoads);
-  const heatRun=longestHeatingRun(solar,baseload,heatPump);
   const battery=d.battery;
   const scenarios=[
-    {name:'Baseload only',load_w:baseload,expected:base,cloudy:battery&&battery.scenarios&&battery.scenarios[0]?battery.scenarios[0].cloudy:null},
-    {name:'Heat pump running',load_w:heatPump,expected:heat,cloudy:battery&&battery.scenarios&&battery.scenarios[1]?battery.scenarios[1].cloudy:null}
+    {name:'Heat pump running',load_w:heatPump,expected:heat,heating:true,cloudy:battery&&battery.scenarios&&battery.scenarios[1]?battery.scenarios[1].cloudy:null},
+    {name:'Baseload only',load_w:baseload,expected:base,cloudy:battery&&battery.scenarios&&battery.scenarios[0]?battery.scenarios[0].cloudy:null}
   ];
   document.getElementById('cards').innerHTML=scenarios.map(b=>
     '<div class="card"><b class="battery-name">'+b.name+' ('+b.load_w+' W)</b>'+
-    (b.load_w>baseload?'<small>With heating from '+heatStart+'</small>':'')+
+    (b.heating?'<small>With heating from '+heatStart+'</small>':'')+
     '<span class="battery-result big">'+fmt(b.expected)+'</span>'+
     (b.cloudy?'<small class="battery-cloudy">Saved cloudy case (P10): '+fmt(b.cloudy)+'</small>':'')+
-    (b.load_w>baseload?
-      '<small class="battery-cloudy"><b>Longest heating run:</b> '+fmtRun(heatRun)+'</small>':'')+
     '</div>').join('');
 }
 let usageForecast=null;
