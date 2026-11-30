@@ -4,7 +4,7 @@ The site has two GitHub Pages views:
 
 - `docs/index.html`: solar forecast and battery estimates.
 - `docs/usage.html`: Octopus electricity and gas use, plotted in kWh with local
-  average daily temperature.
+  average daily temperature and hours of sunshine.
 
 To enable the usage page, add these repository Actions secrets:
 
@@ -12,16 +12,19 @@ To enable the usage page, add these repository Actions secrets:
 - `OCTOPUS_ACCOUNT_NUMBER`: the account number shown in the Octopus account.
 
 The scheduled workflow reads the account's first property with meter points.
-It uses that property's postcode for Open-Meteo temperature data. Octopus and
+It uses that property's postcode for Open-Meteo temperature and sunshine
+data. Octopus and
 weather calls run in GitHub Actions; credentials are not included in the
 published page. The workflow runs nightly, downloads the latest 730 complete
 days (two years) from Octopus and Open-Meteo, and merges them with previously
 saved days. It therefore builds an increasing history rather than replacing
-older data.
+older data. Weather is re-downloaded for every saved day, so new weather
+measures are backfilled across the whole history.
 
 On the usage page, select **Last 14 months** to see a full year and the
-surrounding months, or use **Compare with same dates last year** to compare
-the summary cards for a shorter selected period. Year-on-year comparisons
+surrounding months. The summary cards below the chart compare with the same
+dates last year by default; switch to **Compare with previous period** if
+preferred. Year-on-year comparisons
 are hidden for a metric if either period has missing readings, or if the
 selected period includes 29 February (which has no matching date).
 

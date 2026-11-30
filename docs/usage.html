@@ -6,11 +6,11 @@
 <style>
  :root{
   --bg:#f6f7f9;--card:#fff;--border:#e3e6ea;--text:#1b1f24;--muted:#69727d;
-  --elec:#2f7dd1;--gas:#e08a3c;--temp:#3f8f5b;--grid:rgba(0,0,0,.06);--link:#1769aa;
+  --elec:#2f7dd1;--gas:#e08a3c;--temp:#3f8f5b;--sun:#d4a20a;--grid:rgba(0,0,0,.06);--link:#1769aa;
  }
  @media(prefers-color-scheme:dark){:root{
   --bg:#0f1318;--card:#171c23;--border:#262d36;--text:#e8ebef;--muted:#8d97a3;
-  --elec:#5aa2ee;--gas:#f0a35e;--temp:#6cc58a;--grid:rgba(255,255,255,.07);--link:#6db3f2;
+  --elec:#5aa2ee;--gas:#f0a35e;--temp:#6cc58a;--sun:#f2c94c;--grid:rgba(255,255,255,.07);--link:#6db3f2;
  }}
  *{box-sizing:border-box}
  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;width:min(100%,960px);margin:0 auto;
@@ -24,14 +24,16 @@
  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
  select{min-height:40px;font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--border);
   background:var(--card);color:var(--text)}
- .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0}
+ .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:10px 0 12px}
+ .summary-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px}
+ .summary-head h2{font-size:1rem;margin:0}
  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;
   border-top:3px solid var(--accent,var(--border))}
  .card span.label{color:var(--muted);font-size:.85rem}
- .big{display:block;font-size:1.55rem;font-weight:650;margin-top:4px;letter-spacing:-.01em}
+ .big{display:block;font-size:1.45rem;font-weight:650;margin-top:4px;letter-spacing:-.01em;white-space:nowrap}
  .delta{display:block;font-size:.8rem;color:var(--muted);margin-top:2px;min-height:1.2em}
- .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:8px 0 16px}
- .chart-wrap{position:relative;width:100%;height:380px}
+ .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:20px 0 16px}
+ .chart-wrap{position:relative;width:100%;height:420px}
  .note{font-size:.85rem;line-height:1.5}
  .status{padding:20px;background:var(--card);border:1px solid var(--border);border-radius:12px}
  .panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
@@ -39,7 +41,7 @@
  .insight{margin:2px 0 10px;font-size:.9rem;color:var(--muted)}
  .insight b{color:var(--text)}
  .scatter-wrap{position:relative;width:100%;height:340px}
- @media(max-width:480px){.chart-wrap,.scatter-wrap{height:340px}.panel{padding:10px}}
+ @media(max-width:480px){.chart-wrap{height:380px}.scatter-wrap{height:340px}.panel{padding:10px}}
 </style></head><body>
 <nav><a href="index.html">← Solar forecast</a></nav>
 <header>
@@ -62,34 +64,44 @@
       <option value="daily">Daily</option>
       <option value="avg7">7-day average</option>
     </select>
-    <select id="comparison" aria-label="Compare summary cards with">
-      <option value="previous">Compare with previous period</option>
-      <option value="year">Compare with same dates last year</option>
-    </select>
   </div>
 </header>
+<div class="panel"><div class="chart-wrap"><canvas id="usage-chart" aria-label="Daily usage, temperature and sunshine chart"></canvas></div></div>
+<div class="summary-head">
+  <h2>Summary</h2>
+  <select id="comparison" aria-label="Compare summary cards with">
+    <option value="year" selected>Compare with same dates last year</option>
+    <option value="previous">Compare with previous period</option>
+  </select>
+</div>
 <div class="cards">
   <div class="card" style="--accent:var(--elec)"><span class="label">Electricity used</span><strong class="big" id="electricity-total">—</strong><span class="delta" id="electricity-delta"></span></div>
   <div class="card" style="--accent:var(--gas)"><span class="label">Gas used</span><strong class="big" id="gas-total">—</strong><span class="delta" id="gas-delta"></span></div>
   <div class="card" style="--accent:var(--muted)"><span class="label">Total energy</span><strong class="big" id="energy-total">—</strong><span class="delta" id="energy-delta"></span></div>
   <div class="card" style="--accent:var(--temp)"><span class="label">Average temperature</span><strong class="big" id="temperature-average">—</strong><span class="delta" id="temperature-delta"></span></div>
+  <div class="card" style="--accent:var(--sun)"><span class="label">Average sunshine</span><strong class="big" id="sunshine-average">—</strong><span class="delta" id="sunshine-delta"></span></div>
 </div>
 <p class="note" id="comparison-note" hidden>Year-on-year comparisons require readings for every selected day in both years. 29 February has no matching date in the previous year.</p>
-<div class="panel"><div class="chart-wrap"><canvas id="usage-chart" aria-label="Daily usage and temperature chart"></canvas></div></div>
 <div class="panel">
   <div class="panel-head">
-    <h2>Usage vs temperature</h2>
-    <select id="fuel" aria-label="Fuel">
-      <option value="gas" selected>Gas</option>
-      <option value="electricity">Electricity</option>
-      <option value="total">Total energy</option>
-    </select>
+    <h2>Usage vs weather</h2>
+    <div class="controls">
+      <select id="fuel" aria-label="Fuel">
+        <option value="gas" selected>Gas</option>
+        <option value="electricity">Electricity</option>
+        <option value="total">Total energy</option>
+      </select>
+      <select id="weather" aria-label="Weather measure">
+        <option value="temperature" selected>Temperature</option>
+        <option value="sunshine">Sunshine</option>
+      </select>
+    </div>
   </div>
   <p class="insight" id="insight"></p>
-  <div class="scatter-wrap"><canvas id="scatter-chart" aria-label="Daily usage against average temperature"></canvas></div>
+  <div class="scatter-wrap"><canvas id="scatter-chart" aria-label="Daily usage against weather"></canvas></div>
   <p class="note" style="margin:8px 0 0">Each dot is one day; darker dots are more recent. The line is a straight-line fit for the selected period.</p>
 </div>
-<p class="note" id="data-note">Both fuels are shown in kWh. Gas is estimated from Octopus meter volume using the standard UK conversion formula.</p>
+<p class="note" id="data-note">Both fuels are shown in kWh. Gas is estimated from Octopus meter volume using the standard UK conversion formula. Sunshine is hours of bright sun per day from Open-Meteo.</p>
 <div id="status" hidden class="status"></div>
 <script>
 let data, chart;
@@ -127,10 +139,10 @@ function rolling(values, win = 7){
 
 function setDelta(id, cur, prev, unit, comparison){
   const el = $(id);
-  if(prev == null || cur == null || (unit !== '°C' && prev === 0)){ el.textContent = ''; return; }
-  if(unit === '°C'){
+  if(prev == null || cur == null || (unit == null && prev === 0)){ el.textContent = ''; return; }
+  if(unit != null){
     const d = cur - prev;
-    el.textContent = (d >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(d)) + ' °C vs ' + comparison;
+    el.textContent = (d >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(d)) + ' ' + unit + ' vs ' + comparison;
   } else {
     const pct = (cur - prev) / prev * 100;
     el.textContent = (pct >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(pct)) + '% vs ' + comparison;
@@ -162,8 +174,11 @@ function render(){
   const totals = rs => {
     const e = rs.reduce((t, r) => t + (r.electricity_kwh ?? 0), 0);
     const g = rs.reduce((t, r) => t + (gasKwh(r) ?? 0), 0);
-    const temps = rs.filter(r => r.temperature_c != null).map(r => r.temperature_c);
-    return {e, g, t: temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null};
+    const mean = field => {
+      const vs = rs.map(field).filter(v => v != null);
+      return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
+    };
+    return {e, g, t: mean(r => r.temperature_c), s: mean(r => r.sunshine_hours)};
   };
   const cur = totals(rows), old = totals(prev.filter(Boolean));
   renderScatter(rows);
@@ -172,20 +187,32 @@ function render(){
   $('gas-total').textContent = fmt(cur.g) + ' kWh';
   $('energy-total').textContent = fmt(cur.e + cur.g) + ' kWh';
   $('temperature-average').textContent = cur.t != null ? fmt(cur.t) + ' °C' : '—';
+  $('sunshine-average').textContent = cur.s != null ? fmt(cur.s) + ' h/day' : '—';
   setDelta('electricity-delta', cur.e, comparable(r => r.electricity_kwh) ? old.e : null, null, comparison);
   setDelta('gas-delta', cur.g, comparable(gasKwh) ? old.g : null, null, comparison);
   setDelta('energy-delta', cur.e + cur.g,
     comparable(r => r.electricity_kwh) && comparable(gasKwh) ? old.e + old.g : null, null, comparison);
   setDelta('temperature-delta', cur.t, comparable(r => r.temperature_c) ? old.t : null, '°C', comparison);
+  setDelta('sunshine-delta', cur.s, comparable(r => r.sunshine_hours) ? old.s : null, 'h/day', comparison);
 
   let elec = all.map(r => r.electricity_kwh);
   let gas = all.map(gasKwh);
   let temp = all.map(r => r.temperature_c);
-  if(mode === 'avg7'){ elec = rolling(elec); gas = rolling(gas); temp = rolling(temp); }
+  let sun = all.map(r => r.sunshine_hours ?? null);
+  if(mode === 'avg7'){ elec = rolling(elec); gas = rolling(gas); temp = rolling(temp); sun = rolling(sun); }
   const n = rows.length;
-  elec = elec.slice(-n); gas = gas.slice(-n); temp = temp.slice(-n);
+  elec = elec.slice(-n); gas = gas.slice(-n); temp = temp.slice(-n); sun = sun.slice(-n);
 
-  const cElec = css('--elec'), cGas = css('--gas'), cTemp = css('--temp');
+  const cElec = css('--elec'), cGas = css('--gas'), cTemp = css('--temp'), cSun = css('--sun');
+  const sunFill = ({chart}) => {
+    const {ctx, chartArea} = chart;
+    if(!chartArea) return withAlpha(cSun, 0.2);
+    const g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    g.addColorStop(0, withAlpha(cSun, 0.35));
+    g.addColorStop(1, withAlpha(cSun, 0.02));
+    return g;
+  };
+  const units = {temperature: ' °C', sunshine: ' h', usage: ' kWh'};
   const text = css('--muted'), grid = css('--grid');
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.color = text;
@@ -198,6 +225,10 @@ function render(){
         {type: 'line', label: 'Temperature (°C)', data: temp, yAxisID: 'temperature', order: 0,
          borderColor: cTemp, backgroundColor: cTemp, borderWidth: 2.5, pointRadius: 0,
          pointHoverRadius: 4, tension: 0.3, cubicInterpolationMode: 'monotone'},
+        {type: 'line', label: 'Sunshine (h)', data: sun, yAxisID: 'sunshine', order: 2,
+         borderColor: withAlpha(cSun, 0.9), backgroundColor: sunFill, fill: 'origin', borderWidth: 1.5,
+         pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: cSun, pointStyle: 'rectRounded',
+         tension: 0.3, cubicInterpolationMode: 'monotone', spanGaps: false},
         {type: 'bar', label: 'Electricity (kWh)', data: elec, yAxisID: 'usage', order: 1,
          backgroundColor: cElec, borderRadius: 2, stack: 'energy', maxBarThickness: 18},
         {type: 'bar', label: 'Gas (est. kWh)', data: gas, yAxisID: 'usage', order: 1,
@@ -214,7 +245,7 @@ function render(){
           padding: 10, cornerRadius: 8, boxPadding: 4,
           callbacks: {
             label: c => ' ' + c.dataset.label.replace(/ \(.*\)/, '') + ': ' +
-              (c.parsed.y != null ? fmt(c.parsed.y) + (c.dataset.yAxisID === 'temperature' ? ' °C' : ' kWh') : '—'),
+              (c.parsed.y != null ? fmt(c.parsed.y) + units[c.dataset.yAxisID] : '—'),
             footer: items => {
               const fuels = items.filter(i => i.dataset.yAxisID === 'usage');
               return fuels.length > 1 ? 'Total: ' + fmt(fuels.reduce((t, i) => t + (i.parsed.y ?? 0), 0)) + ' kWh' : '';
@@ -231,7 +262,11 @@ function render(){
         },
         temperature: {
           position: 'right', grid: {drawOnChartArea: false}, border: {display: false},
-          title: {display: true, text: '°C'}
+          ticks: {color: cTemp, callback: v => v + '°', maxTicksLimit: 7}
+        },
+        sunshine: {
+          position: 'right', min: 0, suggestedMax: 12, grid: {drawOnChartArea: false}, border: {display: false},
+          ticks: {color: cSun, callback: v => v + 'h', maxTicksLimit: 7}
         }
       }
     }
@@ -247,10 +282,13 @@ const withAlpha = (hex, a) => {
 
 function renderScatter(rows){
   const fuel = $('fuel').value;
+  const sunny = $('weather').value === 'sunshine';
+  const driver = r => sunny ? r.sunshine_hours ?? null : r.temperature_c;
+  const xUnit = sunny ? ' h' : ' °C';
   const val = r => fuel === 'gas' ? gasKwh(r)
     : fuel === 'electricity' ? r.electricity_kwh
     : (r.electricity_kwh != null || gasKwh(r) != null ? (r.electricity_kwh ?? 0) + (gasKwh(r) ?? 0) : null);
-  const pts = rows.map(r => ({x: r.temperature_c, y: val(r), date: r.date}))
+  const pts = rows.map(r => ({x: driver(r), y: val(r), date: r.date}))
     .filter(p => p.x != null && p.y != null);
   const colour = fuel === 'gas' ? css('--gas') : fuel === 'electricity' ? css('--elec') : css('--text');
 
@@ -266,8 +304,10 @@ function renderScatter(rows){
     const xs = pts.map(p => p.x), x0 = Math.min(...xs), x1 = Math.max(...xs);
     line = [{x: x0, y: slope * x0 + icpt}, {x: x1, y: slope * x1 + icpt}];
     const name = fuel === 'total' ? 'total energy' : fuel;
-    insight = `Each 1 °C ${slope < 0 ? 'colder' : 'warmer'} changes daily ${name} use by about <b>${fmt(Math.abs(slope))} kWh</b> ` +
-      `(fit R² ${r2.toFixed(2)}). `;
+    const effect = sunny
+      ? `Each extra hour of sunshine is linked to <b>${fmt(Math.abs(slope))} kWh ${slope < 0 ? 'less' : 'more'}</b> daily ${name} use `
+      : `Each 1 °C ${slope < 0 ? 'colder' : 'warmer'} changes daily ${name} use by about <b>${fmt(Math.abs(slope))} kWh</b> `;
+    insight = effect + `(fit R² ${r2.toFixed(2)}). `;
   }
   $('insight').innerHTML = insight;
 
@@ -288,11 +328,11 @@ function renderScatter(rows){
         tooltip: {padding: 10, cornerRadius: 8, filter: i => i.datasetIndex === 0,
           callbacks: {
             title: items => shortDate(items[0].raw.date, true),
-            label: c => ` ${fmt(c.raw.y)} kWh at ${fmt(c.raw.x)} °C`
+            label: c => ` ${fmt(c.raw.y)} kWh at ${fmt(c.raw.x)}${xUnit}${sunny ? ' sun' : ''}`
           }}
       },
       scales: {
-        x: {title: {display: true, text: 'Average temperature (°C)'}, grid: {color: css('--grid')}, border: {display: false}},
+        x: {title: {display: true, text: sunny ? 'Sunshine (hours)' : 'Average temperature (°C)'}, ...(sunny ? {min: 0} : {}), grid: {color: css('--grid')}, border: {display: false}},
         y: {beginAtZero: true, title: {display: true, text: 'kWh per day'}, grid: {color: css('--grid')}, border: {display: false}}
       }
     }
@@ -311,12 +351,13 @@ fetch('usage-data.json')
       $('data-note').textContent =
         'Both fuels are shown in kWh. Gas is estimated from Octopus meter volume using ' + corr +
         ' volume correction and ' + cv + ' MJ/m³ calorific value. The workflow downloads complete ' +
-        'Octopus days nightly and retains older history.';
+        'Octopus days nightly and retains older history. Sunshine is hours of bright sun per day from Open-Meteo.';
     }
     $('range').addEventListener('change', render);
     $('mode').addEventListener('change', render);
     $('comparison').addEventListener('change', render);
     $('fuel').addEventListener('change', render);
+    $('weather').addEventListener('change', render);
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
     render();
   })

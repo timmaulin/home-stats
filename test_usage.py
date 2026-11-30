@@ -5,12 +5,13 @@ from unittest.mock import patch
 from usage import (
     build_daily_data,
     fetch_consumption,
-    fetch_temperatures,
+    fetch_weather,
     gas_m3_to_kwh,
     history_bounds,
     merge_history,
     select_meter,
     select_property,
+    weather_start_day,
 )
 
 
@@ -38,12 +39,28 @@ class UsageTest(unittest.TestCase):
         get.return_value.json.return_value = {"daily": {
             "time": ["2024-11-25", "2026-11-24"],
             "temperature_2m_mean": [5.0, 7.0],
+            "sunshine_duration": [9000, None],
         }}
-        result = fetch_temperatures(51.5, -0.1, date(2024, 11, 25), date(2026, 11, 24))
-        self.assertEqual(result, {"2024-11-25": 5.0, "2026-11-24": 7.0})
+        temperatures, sunshine = fetch_weather(51.5, -0.1, date(2024, 11, 25), date(2026, 11, 24))
+        self.assertEqual(temperatures, {"2024-11-25": 5.0, "2026-11-24": 7.0})
+        self.assertEqual(sunshine, {"2024-11-25": 2.5, "2026-11-24": None})
+        self.assertIn("sunshine_duration", get.call_args.kwargs["params"]["daily"])
         self.assertEqual(get.call_args.args[0], "https://archive-api.open-meteo.com/v1/archive")
         self.assertEqual(get.call_args.kwargs["params"]["start_date"], "2024-11-25")
         self.assertEqual(get.call_args.kwargs["params"]["end_date"], "2026-11-24")
+
+    def test_weather_backfills_all_saved_history(self):
+        start = weather_start_day([{"date": "2023-05-01"}], date(2024, 11, 25))
+        self.assertEqual(start, date(2023, 5, 1))
+        self.assertEqual(weather_start_day([], date(2024, 11, 25)), date(2024, 11, 25))
+
+    def test_weather_backfill_keeps_saved_usage(self):
+        refreshed = build_daily_data(
+            date(2026, 1, 1), date(2026, 1, 1), {}, {}, {"2026-01-01": 4}, {"2026-01-01": 3.5}
+        )
+        rows = merge_history([{"date": "2026-01-01", "electricity_kwh": 5}], refreshed)
+        self.assertEqual(rows[0]["electricity_kwh"], 5)
+        self.assertEqual(rows[0]["sunshine_hours"], 3.5)
 
     def test_selects_first_property_with_meters(self):
         account = {

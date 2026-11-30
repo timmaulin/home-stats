@@ -11,14 +11,15 @@ function days(start, end) {
   for (let d = new Date(start + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const date = d.toISOString().slice(0, 10);
     rows.push({date, electricity_kwh: date.startsWith('2026') ? 4 : 2,
-      gas_kwh: 1, temperature_c: date.startsWith('2026') ? 1 : 0});
+      gas_kwh: 1, temperature_c: date.startsWith('2026') ? 1 : 0,
+      sunshine_hours: date.startsWith('2026') ? 5 : 3});
   }
   return rows;
 }
 
 async function loadPage(rows) {
   const elements = {};
-  const defaults = {range: '60', mode: 'daily', comparison: 'previous', fuel: 'gas'};
+  const defaults = {range: '60', mode: 'daily', comparison: 'year', fuel: 'gas', weather: 'temperature'};
   const element = id => elements[id] ||= {
     id, value: defaults[id], textContent: '', hidden: false,
     addEventListener(event, callback) { this[event] = callback; }
@@ -81,4 +82,17 @@ test('year-on-year does not compare incomplete or unmatched readings', async () 
   assert.equal(otherPage.element('electricity-delta').textContent, '');
   assert.equal(otherPage.element('energy-delta').textContent, '');
   assert.match(otherPage.element('gas-delta').textContent, /0% vs same dates last year/);
+});
+
+test('sunshine is summarised, charted and compared with last year', async () => {
+  const page = await loadPage(days('2024-01-01', '2026-03-31'));
+  page.element('range').value = '30';
+  page.element('range').change();
+  assert.equal(page.element('sunshine-average').textContent, '5 h/day');
+  assert.match(page.element('sunshine-delta').textContent, /▲ 2 h\/day vs same dates last year/);
+  const sun = page.charts['usage-chart'].data.datasets.find(d => d.yAxisID === 'sunshine');
+  assert.equal(sun.data.length, 30);
+  page.element('weather').value = 'sunshine';
+  page.element('weather').change();
+  assert.equal(page.charts['scatter-chart'].options.scales.x.title.text, 'Sunshine (hours)');
 });

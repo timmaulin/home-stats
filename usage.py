@@ -126,35 +126,35 @@ def fetch_coordinates(postcode):
     return latitude, longitude
 
 
-def fetch_temperatures(latitude, longitude, start_day, end_day):
+def fetch_weather(latitude, longitude, start_day, end_day):
     response = requests.get(
         "https://archive-api.open-meteo.com/v1/archive",
         params={
             "latitude": latitude,
             "longitude": longitude,
-            "daily": "temperature_2m_mean",
+            "daily": "temperature_2m_mean,sunshine_duration",
             "timezone": "Europe/London",
             "start_date": start_day.isoformat(),
             "end_date": end_day.isoformat(),
         },
-        timeout=30,
+        timeout=60,
     )
     response.raise_for_status()
     daily = response.json().get("daily", {})
-    values = {
-        day: temperature
-        for day, temperature in zip(
-            daily.get("time", []), daily.get("temperature_2m_mean", [])
-        )
-    }
-    return {
-        day: temperature
-        for day, temperature in values.items()
-        if start_day.isoformat() <= day <= end_day.isoformat()
-    }
+    days = daily.get("time", [])
+    temperatures = daily.get("temperature_2m_mean") or [None] * len(days)
+    sunshine = daily.get("sunshine_duration") or [None] * len(days)
+    temperature_by_day, sunshine_by_day = {}, {}
+    for day, temperature, seconds in zip(days, temperatures, sunshine):
+        if not start_day.isoformat() <= day <= end_day.isoformat():
+            continue
+        temperature_by_day[day] = temperature
+        sunshine_by_day[day] = None if seconds is None else round(seconds / 3600, 2)
+    return temperature_by_day, sunshine_by_day
 
 
-def build_daily_data(start_day, end_day, electricity, gas, temperatures):
+def build_daily_data(start_day, end_day, electricity, gas, temperatures, sunshine=None):
+    sunshine = sunshine or {}
     rows = []
     day = start_day
     while day <= end_day:
@@ -165,6 +165,7 @@ def build_daily_data(start_day, end_day, electricity, gas, temperatures):
                 "electricity_kwh": electricity.get(key),
                 "gas_kwh": gas_m3_to_kwh(gas.get(key)),
                 "temperature_c": temperatures.get(key),
+                "sunshine_hours": sunshine.get(key),
             }
         )
         day += timedelta(days=1)
@@ -204,6 +205,11 @@ def history_bounds(end_day):
     return end_day - timedelta(days=HISTORY_DAYS - 1), end_day
 
 
+def weather_start_day(existing_rows, start_day):
+    saved = [date.fromisoformat(row["date"]) for row in existing_rows if row.get("date")]
+    return min([start_day, *saved])
+
+
 def main():
     api_key = os.environ.get("OCTOPUS_API_KEY")
     account_number = os.environ.get("OCTOPUS_ACCOUNT_NUMBER")
@@ -223,12 +229,6 @@ def main():
         end_day + timedelta(days=1), datetime.min.time(), tzinfo=TZ
     ).astimezone(timezone.utc)
 
-    electricity, gas = fetch_meter_usage(prop, api_key, period_from, period_to)
-    latitude, longitude = fetch_coordinates(prop["postcode"])
-    temperatures = fetch_temperatures(latitude, longitude, start_day, end_day)
-    refreshed_rows = build_daily_data(
-        start_day, end_day, electricity, gas, temperatures
-    )
     history_path = OUT_DIR / "usage-data.json"
     existing_rows = []
     if history_path.exists():
@@ -236,6 +236,15 @@ def main():
             existing_rows = json.loads(history_path.read_text()).get("days", [])
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
+
+    electricity, gas = fetch_meter_usage(prop, api_key, period_from, period_to)
+    latitude, longitude = fetch_coordinates(prop["postcode"])
+    # Weather covers all saved history, so older days gain new weather fields.
+    weather_start = weather_start_day(existing_rows, start_day)
+    temperatures, sunshine = fetch_weather(latitude, longitude, weather_start, end_day)
+    refreshed_rows = build_daily_data(
+        weather_start, end_day, electricity, gas, temperatures, sunshine
+    )
     rows = merge_history(existing_rows, refreshed_rows)
 
     data = {
