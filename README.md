@@ -10,16 +10,18 @@ The site has three GitHub Pages views:
 Each usage update appends timestamped future-day forecasts to
 `docs/prediction-history.json`. These snapshots are never overwritten by later
 forecasts, actual readings or model changes. Tracking starts when this feature
-is deployed; historical predictions are not reconstructed. The tracker defaults
+is deployed; the seven-day reconstruction described below is explicitly marked. The tracker defaults
 to the forecast saved the day before each usage day, using the latest run on
 that day if there were several. You can compare other calendar-day lead times
 separately. Actuals come from `usage-data.json`, so delayed readings and later
 corrections appear automatically. Missing actuals remain pending and are
 excluded from error statistics; total energy requires both fuels. The tracker
-reports real saved-forecast errors, distinct from the model's backtest estimates.
+reports observed prediction errors, distinct from the model's backtest estimates.
 
-The tracker's **Historical replay** source shows seven reconstructed day-before
-predictions, separately from saved forecasts and their accuracy scores.
+The tracker shows seven reconstructed day-before predictions alongside saved
+forecasts in the same graph, table and combined accuracy scores, with a note
+whenever reconstructed days are included. Genuine saved forecasts take priority
+if both sources cover the same day and lead time.
 `python usage.py --backfill-predictions` generates them from saved data, retraining
 the same model for each day using only usage through three days before the target
 (a day-before prediction with a two-day meter delay). These use recorded weather,

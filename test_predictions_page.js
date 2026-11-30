@@ -8,7 +8,7 @@ const script = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].a
 
 async function loadPage(predictions, days, fail = false) {
   const elements = {};
-  const defaults = {fuel: 'electricity', lead: '1', range: 'all', source: 'live'};
+  const defaults = {fuel: 'electricity', lead: '1', range: 'all'};
   const node = () => ({
     children: [], textContent: '',
     appendChild(child) { this.children.push(child); },
@@ -83,7 +83,7 @@ test('empty archives explain tracking starts now and failed loads display errors
   assert.match(failed.element('status').textContent, /HTTP 503/);
 });
 
-test('historical replay is labelled and excluded from live accuracy scores', async () => {
+test('historical replay appears alongside saved forecasts in the default view', async () => {
   const page = await loadPage([
     {date: '2026-11-29', issued_at: '2026-11-28T21:02:00+00:00', electricity_kwh: 20, reconstructed: true},
     {date: '2026-11-30', issued_at: '2026-11-29T21:02:00+00:00', electricity_kwh: 9}
@@ -91,12 +91,18 @@ test('historical replay is labelled and excluded from live accuracy scores', asy
     {date: '2026-11-29', electricity_kwh: 10},
     {date: '2026-11-30', electricity_kwh: 10}
   ]);
-  assert.equal(page.element('mae').textContent, '1 kWh');
-  assert.equal(page.element('replay-note').hidden, true);
-  page.element('source').value = 'reconstructed';
-  page.element('source').change();
-  assert.equal(page.element('mae').textContent, '10 kWh');
-  assert.equal(page.element('compared').textContent, 1);
+  assert.equal(page.element('mae').textContent, '5.5 kWh');
+  assert.equal(page.element('compared').textContent, 2);
   assert.equal(page.element('replay-note').hidden, false);
-  assert.match(page.element('rows').children[0].children[1].textContent, /Simulated:/);
+  assert.match(page.element('rows').children[1].children[1].textContent, /Simulated:/);
+});
+
+test('a genuine forecast takes priority over a later simulated snapshot for the same day', async () => {
+  const page = await loadPage([
+    {date: '2026-11-29', issued_at: '2026-11-28T20:00:00+00:00', electricity_kwh: 9},
+    {date: '2026-11-29', issued_at: '2026-11-28T21:02:00+00:00', electricity_kwh: 20, reconstructed: true}
+  ], [{date: '2026-11-29', electricity_kwh: 10}]);
+  assert.equal(page.element('mae').textContent, '1 kWh');
+  assert.equal(page.element('compared').textContent, 1);
+  assert.equal(page.element('replay-note').hidden, true);
 });
