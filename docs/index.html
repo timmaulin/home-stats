@@ -21,6 +21,13 @@
  #load-settings input{width:110px;min-height:44px;font:inherit;padding:8px}
  @media(max-width:480px){body{padding:12px}.card{flex-basis:100%}.chart-wrap{height:300px}}
  @media(min-width:700px){.chart-wrap{height:360px}}
+ .weather{display:flex;gap:14px;flex-wrap:wrap;margin:-4px 0 4px;color:#555}
+ .weather b{color:#222}
+ .prediction .card{flex:1 1 180px}
+ .prediction .label{display:block;color:#666;font-size:.9rem;margin-bottom:4px}
+ .prediction .elec{border-top:3px solid #2f7dd1}
+ .prediction .gas{border-top:3px solid #e08a3c}
+ .prediction .all{border-top:3px solid #69727d}
  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style></head><body>
 <nav><a href="usage.html">Past energy usage →</a></nav>
@@ -31,6 +38,16 @@
 <div class="big" id="tot"></div>
 <small id="shade"></small>
 <div class="chart-wrap"><canvas id="chart"></canvas></div>
+<section class="prediction" id="prediction" hidden>
+  <h2>Predicted home energy use</h2>
+  <div class="weather" id="prediction-weather"></div>
+  <div class="cards">
+    <div class="card elec"><span class="label">Electricity import</span><span class="big" id="predicted-electricity"></span></div>
+    <div class="card gas"><span class="label">Gas</span><span class="big" id="predicted-gas"></span></div>
+    <div class="card all"><span class="label">Total</span><span class="big" id="predicted-total"></span></div>
+  </div>
+  <small id="prediction-note"></small>
+</section>
 <h2>Battery (<span id="bat"></span>)</h2>
 <div class="cards" id="cards"></div>
 <hr>
@@ -44,7 +61,7 @@
   </label>
 </form>
 <script>
-const D = {"updated": "Mon 30 Nov 2026 17:57", "battery_wh": 3000, "baseload_w": 200, "heat_pump_w": 800, "baseload_start": "07:00", "window": "08:00-13:00", "panels": ["Wall panel", "Roof panels"], "days": [{"date": "2026-12-01", "label": "Tue 01 Dec", "hours": [{"hour": "08:00", "Wall panel": 1, "Roof panels": 4, "total": 5}, {"hour": "09:00", "Wall panel": 3, "Roof panels": 14, "total": 17}, {"hour": "10:00", "Wall panel": 4, "Roof panels": 23, "total": 28}, {"hour": "11:00", "Wall panel": 5, "Roof panels": 32, "total": 37}, {"hour": "12:00", "Wall panel": 6, "Roof panels": 37, "total": 43}, {"hour": "13:00", "Wall panel": 4, "Roof panels": 22, "total": 26}, {"hour": "14:00", "Wall panel": 2, "Roof panels": 11, "total": 13}, {"hour": "15:00", "Wall panel": 1, "Roof panels": 3, "total": 3}], "total_kwh": 0.12, "obstruction": {"start": "08:00", "end": "11:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 59}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 57}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": true, "hours": 4.13, "empty_at": "11:07"}, "cloudy": {"empty": true, "hours": 4.13, "empty_at": "11:07"}}], "heating": {"expected": {"hours": 2.5, "start": "08:00", "end": "10:30"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}, {"date": "2026-12-02", "label": "Wed 02 Dec", "hours": [{"hour": "08:00", "Wall panel": 1, "Roof panels": 4, "total": 4}, {"hour": "09:00", "Wall panel": 3, "Roof panels": 15, "total": 18}, {"hour": "10:00", "Wall panel": 4, "Roof panels": 23, "total": 27}, {"hour": "11:00", "Wall panel": 5, "Roof panels": 29, "total": 34}, {"hour": "12:00", "Wall panel": 7, "Roof panels": 42, "total": 48}, {"hour": "13:00", "Wall panel": 6, "Roof panels": 36, "total": 42}, {"hour": "14:00", "Wall panel": 4, "Roof panels": 21, "total": 25}, {"hour": "15:00", "Wall panel": 1, "Roof panels": 5, "total": 6}], "total_kwh": 0.16, "obstruction": {"start": "08:00", "end": "11:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 59}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 56}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": true, "hours": 4.13, "empty_at": "11:07"}, "cloudy": {"empty": true, "hours": 4.13, "empty_at": "11:07"}}], "heating": {"expected": {"hours": 2.5, "start": "08:00", "end": "10:30"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}, {"date": "2026-12-03", "label": "Thu 03 Dec", "hours": [{"hour": "08:00", "Wall panel": 26, "Roof panels": 49, "total": 76}, {"hour": "09:00", "Wall panel": 113, "Roof panels": 234, "total": 348}, {"hour": "10:00", "Wall panel": 188, "Roof panels": 398, "total": 586}, {"hour": "11:00", "Wall panel": 241, "Roof panels": 504, "total": 745}, {"hour": "12:00", "Wall panel": 269, "Roof panels": 544, "total": 813}, {"hour": "13:00", "Wall panel": 272, "Roof panels": 516, "total": 787}, {"hour": "14:00", "Wall panel": 219, "Roof panels": 376, "total": 595}, {"hour": "15:00", "Wall panel": 52, "Roof panels": 78, "total": 131}], "total_kwh": 3.07, "obstruction": {"start": "08:00", "end": "11:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 100}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 63}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": false, "hours": 6, "remaining_pct": 2}, "cloudy": {"empty": true, "hours": 4.14, "empty_at": "11:08"}}], "heating": {"expected": {"hours": 5.0, "start": "08:00", "end": "13:00"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}]};
+const D = {"updated": "Mon 30 Nov 2026 18:34", "battery_wh": 3000, "baseload_w": 200, "heat_pump_w": 800, "baseload_start": "07:00", "window": "08:00-13:00", "panels": ["Wall panel", "Roof panels"], "days": [{"date": "2026-12-01", "label": "Tue 01 Dec", "hours": [{"hour": "08:00", "Wall panel": 1, "Roof panels": 4, "total": 5}, {"hour": "09:00", "Wall panel": 3, "Roof panels": 17, "total": 20}, {"hour": "10:00", "Wall panel": 5, "Roof panels": 26, "total": 31}, {"hour": "11:00", "Wall panel": 5, "Roof panels": 28, "total": 33}, {"hour": "12:00", "Wall panel": 5, "Roof panels": 30, "total": 35}, {"hour": "13:00", "Wall panel": 4, "Roof panels": 23, "total": 28}, {"hour": "14:00", "Wall panel": 3, "Roof panels": 14, "total": 17}, {"hour": "15:00", "Wall panel": 1, "Roof panels": 3, "total": 4}], "total_kwh": 0.15, "obstruction": {"start": "08:00", "end": "10:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 59}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 58}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": true, "hours": 4.17, "empty_at": "11:10"}, "cloudy": {"empty": true, "hours": 4.15, "empty_at": "11:09"}}], "heating": {"expected": {"hours": 2.5, "start": "08:00", "end": "10:30"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}, {"date": "2026-12-02", "label": "Wed 02 Dec", "hours": [{"hour": "08:00", "Wall panel": 1, "Roof panels": 4, "total": 4}, {"hour": "09:00", "Wall panel": 3, "Roof panels": 15, "total": 18}, {"hour": "10:00", "Wall panel": 5, "Roof panels": 25, "total": 29}, {"hour": "11:00", "Wall panel": 6, "Roof panels": 32, "total": 38}, {"hour": "12:00", "Wall panel": 7, "Roof panels": 43, "total": 50}, {"hour": "13:00", "Wall panel": 6, "Roof panels": 39, "total": 45}, {"hour": "14:00", "Wall panel": 4, "Roof panels": 22, "total": 26}, {"hour": "15:00", "Wall panel": 1, "Roof panels": 5, "total": 6}], "total_kwh": 0.19, "obstruction": {"start": "08:00", "end": "10:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 60}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 56}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": true, "hours": 4.17, "empty_at": "11:10"}, "cloudy": {"empty": true, "hours": 4.13, "empty_at": "11:07"}}], "heating": {"expected": {"hours": 2.5, "start": "08:00", "end": "10:30"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}, {"date": "2026-12-03", "label": "Thu 03 Dec", "hours": [{"hour": "08:00", "Wall panel": 31, "Roof panels": 56, "total": 87}, {"hour": "09:00", "Wall panel": 116, "Roof panels": 239, "total": 355}, {"hour": "10:00", "Wall panel": 193, "Roof panels": 406, "total": 599}, {"hour": "11:00", "Wall panel": 248, "Roof panels": 517, "total": 765}, {"hour": "12:00", "Wall panel": 261, "Roof panels": 530, "total": 791}, {"hour": "13:00", "Wall panel": 236, "Roof panels": 455, "total": 692}, {"hour": "14:00", "Wall panel": 179, "Roof panels": 312, "total": 491}, {"hour": "15:00", "Wall panel": 40, "Roof panels": 60, "total": 99}], "total_kwh": 3.44, "obstruction": {"start": "08:00", "end": "10:00"}, "battery": {"scenarios": [{"name": "Baseload only", "load_w": 200, "expected": {"empty": false, "hours": 6, "remaining_pct": 100}, "cloudy": {"empty": false, "hours": 6, "remaining_pct": 66}}, {"name": "Heat pump running", "load_w": 800, "expected": {"empty": false, "hours": 6, "remaining_pct": 24}, "cloudy": {"empty": true, "hours": 4.26, "empty_at": "11:15"}}], "heating": {"expected": {"hours": 5.0, "start": "08:00", "end": "13:00"}, "cloudy": {"hours": 2.5, "start": "08:00", "end": "10:30"}}}}]};
 const sel = document.getElementById('day');
 document.getElementById('baseload-input').value=D.baseload_w||200;
 document.getElementById('heat-pump-input').value=D.heat_pump_w||800;
@@ -136,8 +153,33 @@ function liveBatteryCards(d,baseload,heatPump){
       '<small class="battery-cloudy"><b>Longest heating run:</b> '+fmtRun(heatRun)+'</small>':'')+
     '</div>').join('');
 }
+let usageForecast=null;
+const kwh=v=>v==null?'—':'~'+v.toFixed(1)+' kWh';
+function renderPrediction(d){
+  const section=document.getElementById('prediction');
+  const day=usageForecast&&usageForecast.days.find(x=>x.date===d.date);
+  if(!day||day.total_kwh==null){section.hidden=true;return;}
+  section.hidden=false;
+  document.getElementById('prediction-weather').innerHTML=
+    '<span>Forecast average temperature <b>'+day.temperature_c.toFixed(1)+' °C</b></span>'+
+    '<span>Sunshine <b>'+day.sunshine_hours.toFixed(1)+' h</b></span>';
+  document.getElementById('predicted-electricity').textContent=kwh(day.electricity_kwh);
+  document.getElementById('predicted-gas').textContent=kwh(day.gas_kwh);
+  document.getElementById('predicted-total').textContent=kwh(day.total_kwh);
+  const m=usageForecast.models;
+  document.getElementById('prediction-note').textContent=
+    'Estimated from '+m.electricity.training_days+' days of your usage since '+
+    new Date(m.electricity.training_from+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+
+    ' using temperature and sunshine. Typical daily error: electricity ±'+m.electricity.typical_error_kwh+
+    ' kWh, gas ±'+m.gas.typical_error_kwh+' kWh.';
+}
+fetch('usage-data.json').then(r=>r.ok?r.json():null).then(u=>{
+  usageForecast=u&&u.forecast&&u.forecast.models.electricity&&u.forecast.models.gas?u.forecast:null;
+  if(D.days.length) renderPrediction(D.days[sel.value]);
+}).catch(()=>{});
 function render(i){
   const d=D.days[i];
+  renderPrediction(d);
   const obstruction=d.obstruction;
   document.getElementById('tot').textContent = d.total_kwh.toFixed(1)+' kWh expected';
   document.getElementById('shade').textContent = obstruction ?
