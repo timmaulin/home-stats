@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync('docs/predictions.html', 'utf8');
 const script = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1];
 
-async function loadPage(predictions, days, fail = false) {
+async function loadPage(predictions, days, fail = false, alternateDateFormat = false) {
   const elements = {};
   const defaults = {fuel: 'electricity', lead: '1', range: 'all'};
   const node = () => ({
@@ -23,6 +23,9 @@ async function loadPage(predictions, days, fail = false) {
     destroy() {}
   }
   vm.runInNewContext(script, {
+    Intl: {DateTimeFormat: function(locale, options) {
+      return new Intl.DateTimeFormat(alternateDateFormat && locale === 'en-CA' ? 'en-US' : locale, options);
+    }},
     document: {getElementById: element, createElement: node, documentElement: {}, body: {}},
     getComputedStyle: () => ({getPropertyValue: () => '#123456', fontFamily: 'sans-serif'}),
     Chart, window: {matchMedia: () => ({addEventListener() {}})},
@@ -105,4 +108,16 @@ test('a genuine forecast takes priority over a later simulated snapshot for the 
   assert.equal(page.element('mae').textContent, '1 kWh');
   assert.equal(page.element('compared').textContent, 1);
   assert.equal(page.element('replay-note').hidden, true);
+});
+
+test('calendar matching works when the browser formats en-CA dates with slashes', async () => {
+  const page = await loadPage([
+    {date: '2026-11-29', issued_at: '2026-11-28T21:02:00+00:00', electricity_kwh: 9}
+  ], [{date: '2026-11-29', electricity_kwh: 10}], false, true);
+  page.element('range').value = '30';
+  page.element('range').change();
+  assert.equal(page.element('status').textContent, '');
+  assert.equal(page.element('compared').textContent, 1);
+  assert.equal(page.element('rows').children.length, 1);
+  assert.equal(page.chart.data.datasets[0].data[0], 9);
 });
