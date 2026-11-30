@@ -86,23 +86,28 @@ document.getElementById('upd').textContent = 'Updated ' + D.updated +
 const [heatStart,end] = D.window.split('-');
 D.days.forEach((d,i)=>sel.add(new Option(d.label,i)));
 let chart;
+const STEP=0.25; // hours per simulation slot
 function simulateLoads(solar, loads){
   let energy=D.battery_wh;
   for(let i=0;i<solar.length;i++){
     const net=loads[i]-solar[i];
     if(net>0){
-      const draw=net/0.9*0.5;
+      const draw=net/0.9*STEP;
       if(draw>energy+1e-9 || (i<solar.length-1 && draw>=energy-1e-9)){
-        const hrs=i*0.5+Math.min(1,energy/draw)*0.5;
+        const hrs=i*STEP+Math.min(1,energy/draw)*STEP;
         const h=Math.floor(7+hrs), m=Math.round((7+hrs-h)*60);
-        return {empty:true,hours:Math.round(hrs*100)/100,empty_at:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
+        return {empty:true,empty_at:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
       }
       energy=Math.max(0,energy-draw);
     }else{
-      energy=Math.min(D.battery_wh,energy+(-net)*0.5*0.9);
+      energy=Math.min(D.battery_wh,energy+(-net)*STEP*0.9);
     }
   }
-  return {empty:false,hours:6,remaining_pct:Math.round(100*energy/D.battery_wh)};
+  return {empty:false,remaining_pct:Math.round(100*energy/D.battery_wh)};
+}
+function slotTime(slot){
+  const minutes=7*60+slot*STEP*60;
+  return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 }
 function liveBatteryCards(d,baseload,heatPump){
   const obstruction=d.obstruction;
@@ -110,32 +115,23 @@ function liveBatteryCards(d,baseload,heatPump){
   for(let hour=7;hour<13;hour++){
     const row=d.hours.find(h=>h.hour===String(hour).padStart(2,'0')+':00');
     const watts=row?row.total:0;
-    for(let half=0;half<2;half++){
-      const shaded=obstruction&&String(hour).padStart(2,'0')>=obstruction.start.slice(0,2)&&
-                   String(hour).padStart(2,'0')<obstruction.end.slice(0,2);
-      solar.push(shaded?0:watts);
-    }
+    const shaded=obstruction&&String(hour).padStart(2,'0')>=obstruction.start.slice(0,2)&&
+                 String(hour).padStart(2,'0')<obstruction.end.slice(0,2);
+    for(let q=0;q<4;q++) solar.push(shaded?0:watts);
   }
   const startEl=document.getElementById('heat-start'), leftEl=document.getElementById('heat-left');
-  // Earliest half-hour start (from the heating window) that still lasts until 13:00.
-  for(let slot=2;slot<=12;slot++){
-    const loads=solar.map((_,i)=>i>=slot?heatPump:baseload);
-    const r=simulateLoads(solar,loads);
-    if(!r.empty){
-      if(slot===12){
-        startEl.textContent='Not needed';
-        leftEl.innerHTML='<b>'+r.remaining_pct+'%</b> left at '+end;
-      }else{
-        const minutes=7*60+slot*30;
-        startEl.textContent=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
-        leftEl.innerHTML='<b>'+r.remaining_pct+'%</b> left at '+end;
-      }
-      return;
-    }
+  // Earliest quarter-hour start that still lasts until 13:00; slot===solar.length means no heat pump.
+  for(let slot=0;slot<=solar.length;slot++){
+    const r=simulateLoads(solar,solar.map((_,i)=>i>=slot?heatPump:baseload));
+    if(r.empty) continue;
+    startEl.textContent=slot===solar.length?'Not needed':slotTime(slot);
+    // Starting later than 07:00 is chosen to use the battery up, so show it as fully used.
+    const pct=slot>0&&slot<solar.length?0:r.remaining_pct;
+    leftEl.innerHTML='<b>'+pct+'%</b> left at '+end;
+    return;
   }
-  const none=simulateLoads(solar,Array(12).fill(baseload));
   startEl.textContent='Too late';
-  leftEl.textContent='Baseload alone empties the battery at '+none.empty_at;
+  leftEl.textContent='Baseload alone empties the battery at '+simulateLoads(solar,solar.map(()=>baseload)).empty_at;
 }
 let usageForecast=null;
 const kwh=v=>v==null?'—':'~'+v.toFixed(1)+' kWh';

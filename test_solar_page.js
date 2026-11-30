@@ -37,14 +37,14 @@ function load(solar) {
 test('shows the earliest heat pump start that lasts to 13:00 with charge left', () => {
   const element = load(0);
   assert.equal(element('heat-start').textContent, '10:30');
-  assert.match(element('heat-left').innerHTML, /<b>\d+%<\/b> left at 13:00/);
-  element('heat-pump-input').value = '400';
+  assert.match(element('heat-left').innerHTML, /<b>0%<\/b> left at 13:00/);
+  element('heat-pump-input').value = '600';
   element('heat-pump-input').input();
-  assert.equal(element('heat-start').textContent, '08:00');
+  assert.equal(element('heat-start').textContent, '09:15');
 });
 
-test('strong sun lets the heat pump start at the opening of the window', () => {
+test('strong sun lets the heat pump start at 07:00 and shows the real charge left', () => {
   const element = load(5000);
-  assert.equal(element('heat-start').textContent, '08:00');
-  assert.match(element('heat-left').innerHTML, /100%/);
+  assert.equal(element('heat-start').textContent, '07:00');
+  assert.match(element('heat-left').innerHTML, /<b>100%<\/b>/);
 });

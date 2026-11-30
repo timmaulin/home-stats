@@ -78,18 +78,19 @@ plain 7-day average error, so you can see whether the weather adjustment
 improves it.
 
 The battery model starts full at 07:00 with a 200 W baseload. The solar page's
-battery card shows the time to start the heat pump (on half-hour boundaries from
-08:00): the earliest start at which the battery still lasts until 13:00 with the
-heat pump on at 800 W until then, and the % charge left at 13:00. The baseload
-and heat pump assumptions sit beside it and can be edited. Solar supplies the
-load first, and any surplus can recharge the battery.
+battery card shows the time to start the heat pump, in 15-minute steps from
+07:00: the earliest start at which the battery still lasts until 13:00 with the
+heat pump on at 800 W until then. Any start after 07:00 is shown as 0% left at
+13:00 (the battery is used up); a 07:00 start shows the actual % left. The
+baseload and heat pump assumptions sit beside it and can be edited. Solar
+supplies the load first, and any surplus can recharge the battery.
 
-For each 30-minute slot:
+For each 15-minute slot:
 
-`draw = max(0, load - solar) / 0.90`
-`battery_change = -draw * 0.5` for battery use, or
-`battery_change = (solar - load) * 0.90 * 0.5` for charging
+`draw = max(0, load - solar) / 0.90 * 0.25`
+`battery_change = -draw` for battery use, or
+`battery_change = (solar - load) * 0.90 * 0.25` for charging
 
 Thus 200 W for 1 hour draws 0.11 kWh from the battery. 800 W for 1 hour draws
-0.44 kWh if there is no solar. The page tries each half-hour start and picks the
+0.44 kWh if there is no solar. The page tries each 15-minute start and picks the
 earliest one that never empties the battery before 13:00.
