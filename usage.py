@@ -109,6 +109,16 @@ def usage_fetch_window(existing_rows, end_day):
     return start_day, end_day
 
 
+def ensure_usage_history(existing_rows, end_day):
+    if not existing_rows:
+        return [], False
+    saved_days = [date.fromisoformat(row["date"]) for row in existing_rows if row.get("date")]
+    if not saved_days:
+        return [], False
+    last_saved_day = max(saved_days)
+    return existing_rows, last_saved_day >= end_day
+
+
 def fetch_meter_usage(prop, api_key, period_from, period_to):
     electricity = defaultdict(float)
     gas = defaultdict(float)
@@ -516,7 +526,24 @@ def main():
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
 
+    _, total_history_complete = ensure_usage_history(existing_rows, end_day)
     fetch_start, fetch_end = usage_fetch_window(existing_rows, end_day)
+    if total_history_complete:
+        print(f"Usage history already up to date through {end_day.isoformat()}; skipping Octopus fetch.")
+        rows = existing_rows
+        OUT_DIR.mkdir(exist_ok=True)
+        data = {
+            "updated": datetime.now(TZ).strftime("%a %d %b %Y %H:%M"),
+            "gas_conversion": {
+                "volume_correction": GAS_VOLUME_CORRECTION,
+                "calorific_value_mj_m3": GAS_CALORIFIC_VALUE_MJ_M3,
+            },
+            "days": rows,
+        }
+        (OUT_DIR / "usage-data.json").write_text(json.dumps(data, indent=2) + "\n")
+        print(f"Wrote {len(rows)} usage days to {OUT_DIR}/usage-data.json")
+        return
+
     period_from = datetime.combine(
         fetch_start, datetime.min.time(), tzinfo=TZ
     ).astimezone(timezone.utc)
