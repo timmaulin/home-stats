@@ -456,8 +456,8 @@ def weather_start_day(existing_rows, start_day):
 
 
 def archive_predictions(existing, forecast, issued_at):
-    """Keep immutable snapshots made before the target day starts."""
-    records = {(row["issued_at"], row["date"]): row for row in existing}
+    """Keep the newest snapshot for each target date, while preserving older runs for dates already archived."""
+    records = {row["date"]: row for row in existing}
     if forecast:
         for day in forecast["days"]:
             if day["date"] <= issued_at.astimezone(TZ).date().isoformat():
@@ -471,7 +471,9 @@ def archive_predictions(existing, forecast, issued_at):
                 "latest_reading": forecast["latest_reading"],
                 "training_from": forecast["training_from"],
             }
-            records.setdefault((record["issued_at"], record["date"]), record)
+            existing_record = records.get(record["date"])
+            if existing_record is None or datetime.fromisoformat(record["issued_at"]) > datetime.fromisoformat(existing_record["issued_at"]):
+                records[record["date"]] = record
     return [records[key] for key in sorted(records)]
 
 

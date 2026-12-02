@@ -62,7 +62,7 @@ class UsageTest(unittest.TestCase):
         forecast["days"][1]["gas_kwh"] = 30
         self.assertEqual(archive_predictions(saved, forecast, issued)[0]["gas_kwh"], 20)
         rerun = archive_predictions(saved, forecast, issued + timedelta(minutes=5))
-        self.assertEqual([r["gas_kwh"] for r in rerun], [20, 30])
+        self.assertEqual([r["gas_kwh"] for r in rerun], [30])
         self.assertEqual(archive_predictions(rerun, None, issued), rerun)
 
     def test_prediction_archive_uses_london_day_at_summer_midnight(self):
