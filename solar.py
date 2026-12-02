@@ -59,7 +59,10 @@ def fetch(resource_id, api_key):
         timeout=30,
     )
     if not r.ok:
-        sys.exit(f"Solcast returned HTTP {r.status_code} for resource {resource_id}: {r.text[:300]}")
+        message = f"Solcast returned HTTP {r.status_code} for resource {resource_id}: {r.text[:300]}"
+        if r.status_code in (429, 403):
+            raise RuntimeError(message)
+        sys.exit(message)
     return r.json()["forecasts"]
 
 
@@ -222,9 +225,15 @@ def daily_metrics(slots, day, *, has_cloudy=True):
 
 
 def main():
-    days = defaultdict(dict)
-    for t, slot in build_slots().items():
-        days[t.date()][t] = slot
+    try:
+        days = defaultdict(dict)
+        for t, slot in build_slots().items():
+            days[t.date()][t] = slot
+    except RuntimeError as exc:
+        print(f"::warning::Solcast forecast skipped: {exc}")
+        # Keep the last committed data in place so GitHub Pages still renders the page.
+        return
+
     result = []
     for d, slots in sorted(days.items()):
         rows = hourly(slots, d)
