@@ -103,6 +103,8 @@ def usage_fetch_window(existing_rows, end_day):
     if not saved_days:
         return history_start, end_day
     last_saved_day = max(saved_days)
+    if last_saved_day >= end_day:
+        return end_day + timedelta(days=1), end_day
     start_day = max(last_saved_day + timedelta(days=1), history_start)
     return start_day, end_day
 
