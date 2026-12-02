@@ -18,6 +18,7 @@ from usage import (
     merge_history,
     select_meter,
     select_property,
+    usage_fetch_window,
     weather_start_day,
 )
 
@@ -76,6 +77,11 @@ class UsageTest(unittest.TestCase):
         start, end = history_bounds(date(2026, 11, 24))
         self.assertEqual(start, date(2024, 11, 25))
         self.assertEqual(end, date(2026, 11, 24))
+
+    def test_usage_fetch_window_starts_after_last_saved_day(self):
+        end = date(2026, 11, 24)
+        rows = [{"date": "2026-11-20"}, {"date": "2026-11-21"}]
+        self.assertEqual(usage_fetch_window(rows, end), (date(2026, 11, 22), end))
 
     @patch("usage.octopus_get")
     def test_consumption_fetches_all_pages(self, get):

@@ -75,7 +75,13 @@ def fetch_consumption(path, api_key, period_from, period_to):
         "page_size": 100,
     }
     while url:
-        payload = octopus_get(url, api_key, params=params)
+        try:
+            payload = octopus_get(url, api_key, params=params)
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code == 410:
+                print(f"::warning::Octopus API ended the pagination window early for {path}; stopping fetch.")
+                break
+            raise
         for result in payload.get("results", []):
             start = datetime.fromisoformat(result["interval_start"].replace("Z", "+00:00"))
             local_day = start.astimezone(TZ).date().isoformat()
@@ -83,6 +89,22 @@ def fetch_consumption(path, api_key, period_from, period_to):
         url = payload.get("next")
         params = None
     return dict(daily)
+
+
+def usage_fetch_window(existing_rows, end_day):
+    history_start, _ = history_bounds(end_day)
+    if not existing_rows:
+        return history_start, end_day
+    saved_days = [
+        date.fromisoformat(row["date"])
+        for row in existing_rows
+        if row.get("date")
+    ]
+    if not saved_days:
+        return history_start, end_day
+    last_saved_day = max(saved_days)
+    start_day = max(last_saved_day + timedelta(days=1), history_start)
+    return start_day, end_day
 
 
 def fetch_meter_usage(prop, api_key, period_from, period_to):
@@ -484,14 +506,6 @@ def main():
     account = octopus_get(f"/v1/accounts/{account_number}/", api_key)
     prop = select_property(account)
     end_day = datetime.now(TZ).date() - timedelta(days=1)
-    start_day, end_day = history_bounds(end_day)
-    period_from = datetime.combine(
-        start_day, datetime.min.time(), tzinfo=TZ
-    ).astimezone(timezone.utc)
-    period_to = datetime.combine(
-        end_day + timedelta(days=1), datetime.min.time(), tzinfo=TZ
-    ).astimezone(timezone.utc)
-
     history_path = OUT_DIR / "usage-data.json"
     existing_rows = []
     if history_path.exists():
@@ -499,6 +513,14 @@ def main():
             existing_rows = json.loads(history_path.read_text()).get("days", [])
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
+
+    fetch_start, fetch_end = usage_fetch_window(existing_rows, end_day)
+    period_from = datetime.combine(
+        fetch_start, datetime.min.time(), tzinfo=TZ
+    ).astimezone(timezone.utc)
+    period_to = datetime.combine(
+        fetch_end + timedelta(days=1), datetime.min.time(), tzinfo=TZ
+    ).astimezone(timezone.utc)
 
     predictions_path = OUT_DIR / "prediction-history.json"
     existing_predictions = []
@@ -510,11 +532,10 @@ def main():
 
     electricity, gas = fetch_meter_usage(prop, api_key, period_from, period_to)
     latitude, longitude = fetch_coordinates(prop["postcode"])
-    # Weather covers all saved history, so older days gain new weather fields.
-    weather_start = weather_start_day(existing_rows, start_day)
-    temperatures, sunshine = fetch_weather(latitude, longitude, weather_start, end_day)
+    weather_start = weather_start_day(existing_rows, fetch_start)
+    temperatures, sunshine = fetch_weather(latitude, longitude, weather_start, fetch_end)
     refreshed_rows = build_daily_data(
-        weather_start, end_day, electricity, gas, temperatures, sunshine
+        weather_start, fetch_end, electricity, gas, temperatures, sunshine
     )
     rows = merge_history(existing_rows, refreshed_rows)
     try:
