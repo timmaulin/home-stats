@@ -5159,8 +5159,8 @@
     },
     {
       "date": "2026-12-01",
-      "electricity_kwh": null,
-      "gas_kwh": null,
+      "electricity_kwh": 15.1,
+      "gas_kwh": 8.7,
       "temperature_c": 12.7,
       "sunshine_hours": 0.0
     },
