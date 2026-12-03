@@ -1,5 +1,5 @@
 {
-  "updated": "Wed 02 Dec 2026 22:28",
+  "updated": "Thu 03 Dec 2026 20:57",
   "gas_conversion": {
     "volume_correction": 1.02264,
     "calorific_value_mj_m3": 39.0
@@ -5163,6 +5163,79 @@
       "gas_kwh": null,
       "temperature_c": 12.7,
       "sunshine_hours": 0.0
+    },
+    {
+      "date": "2026-12-02",
+      "electricity_kwh": 18.398,
+      "gas_kwh": 1.075,
+      "temperature_c": 8.2,
+      "sunshine_hours": 0.0
     }
-  ]
+  ],
+  "forecast": {
+    "method": "7-day average adjusted for forecast temperature and sunshine change",
+    "latest_reading": {
+      "electricity": "2026-12-02",
+      "gas": "2026-12-02"
+    },
+    "training_from": "2025-09-15",
+    "days": [
+      {
+        "date": "2026-12-03",
+        "temperature_c": 5.1,
+        "sunshine_hours": 6.8,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-04",
+        "temperature_c": 6.8,
+        "sunshine_hours": 2.52,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-05",
+        "temperature_c": 8.4,
+        "sunshine_hours": 1.12,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-06",
+        "temperature_c": 6.5,
+        "sunshine_hours": 0.0,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-07",
+        "temperature_c": 6.3,
+        "sunshine_hours": 1.06,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-08",
+        "temperature_c": 8.0,
+        "sunshine_hours": 3.3,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      },
+      {
+        "date": "2026-12-09",
+        "temperature_c": 9.4,
+        "sunshine_hours": 6.48,
+        "electricity_kwh": null,
+        "gas_kwh": null,
+        "total_kwh": null
+      }
+    ]
+  }
 }
