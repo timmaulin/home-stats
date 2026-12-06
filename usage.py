@@ -461,6 +461,84 @@ def build_usage_forecast(rows, weather_forecast):
     }
 
 
+def build_overnight_advisory(intervals, rows, weather_forecast):
+    """Compare the next-night forecast with nights that used measurable overnight electricity."""
+    if not weather_forecast:
+        return None
+
+    electric_intervals = intervals.get("electricity_kwh", []) if intervals else []
+    gas_intervals = intervals.get("gas_m3", []) if intervals else []
+    if not electric_intervals or not gas_intervals:
+        return None
+
+    overnight_by_date = defaultdict(float)
+    morning_gas_by_date = defaultdict(float)
+    for start, value in electric_intervals:
+        local = datetime.fromisoformat(start).astimezone(TZ)
+        if 4 <= local.hour < 7:
+            overnight_by_date[local.date().isoformat()] += value
+    for start, value in gas_intervals:
+        local = datetime.fromisoformat(start).astimezone(TZ)
+        if 7 <= local.hour < 9:
+            morning_gas_by_date[local.date().isoformat()] += value
+
+    temperatures = {
+        row["date"]: row.get("temperature_c")
+        for row in rows
+        if row.get("temperature_c") is not None
+    }
+    target = weather_forecast[0]
+    target_temperature = target.get("temperature_c")
+    if target_temperature is None:
+        return None
+
+    comparable = []
+    for day, overnight_kwh in overnight_by_date.items():
+        if overnight_kwh < 0.5 or day not in temperatures or day not in morning_gas_by_date:
+            continue
+        temperature = temperatures[day]
+        distance = abs(temperature - target_temperature)
+        if distance <= 3:
+            comparable.append({
+                "distance": distance,
+                "overnight_kwh": overnight_kwh,
+                "boiler_used": morning_gas_by_date[day] >= 0.1,
+            })
+
+    comparable.sort(key=lambda item: item["distance"])
+    comparable = comparable[:12]
+    if len(comparable) < 5:
+        return {
+            "date": target["date"],
+            "forecast_temperature_c": round(target_temperature, 1),
+            "recommendation": "Not enough comparable nights",
+            "detail": "Keep the boiler available until more 30-minute history is collected.",
+            "comparable_nights": len(comparable),
+            "likely_without_boiler_pct": None,
+        }
+
+    without_boiler = sum(not item["boiler_used"] for item in comparable)
+    likely_pct = round(100 * without_boiler / len(comparable))
+    if likely_pct >= 70:
+        recommendation = "Run the heat pump overnight"
+        detail = f"{likely_pct}% of comparable nights avoided a 7am boiler run."
+    elif likely_pct <= 30:
+        recommendation = "Keep the boiler available"
+        detail = f"{100 - likely_pct}% of comparable nights used gas around 7am."
+    else:
+        recommendation = "Uncertain"
+        detail = f"The comparable nights split: {likely_pct}% avoided the morning boiler."
+
+    return {
+        "date": target["date"],
+        "forecast_temperature_c": round(target_temperature, 1),
+        "recommendation": recommendation,
+        "detail": detail,
+        "comparable_nights": len(comparable),
+        "likely_without_boiler_pct": likely_pct,
+    }
+
+
 def build_daily_data(start_day, end_day, electricity, gas, temperatures, sunshine=None):
     sunshine = sunshine or {}
     rows = []
@@ -675,11 +753,19 @@ def main():
         weather_start, fetch_end, electricity, gas, temperatures, sunshine
     )
     rows = merge_history(existing_rows, refreshed_rows)
+    weather_forecast = []
     try:
-        forecast = build_usage_forecast(rows, fetch_weather_forecast(latitude, longitude))
+        weather_forecast = fetch_weather_forecast(latitude, longitude)
+        forecast = build_usage_forecast(rows, weather_forecast)
     except requests.RequestException as exc:
         print(f"::warning::Usage prediction skipped: weather forecast unavailable ({exc})")
         forecast = None
+
+    advisory = build_overnight_advisory(
+        intervals,
+        rows,
+        weather_forecast,
+    )
 
     data = {
         "updated": datetime.now(TZ).strftime("%a %d %b %Y %H:%M"),
@@ -692,6 +778,8 @@ def main():
     }
     if forecast:
         data["forecast"] = forecast
+    if advisory:
+        data["overnight_advisory"] = advisory
     OUT_DIR.mkdir(exist_ok=True)
     predictions = archive_predictions(existing_predictions, forecast, datetime.now(TZ))
     predictions_path.write_text(json.dumps({"predictions": predictions}, indent=2) + "\n")

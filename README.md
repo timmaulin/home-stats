@@ -56,6 +56,13 @@ in `usage-data.json`. The first successful run backfills up to the existing
 730-day history window; later runs refresh the latest seven days and preserve
 older intervals.
 
+The usage page also shows a conservative overnight heat-pump advisory. It
+compares nights with at least 0.5 kWh of electricity between 04:00 and 07:00
+against whether gas was used between 07:00 and 09:00 on nights within 3 °C of
+the next forecast temperature. It recommends running the heat pump overnight,
+keeping the boiler available, or staying uncertain. The advisory is
+observational and never controls the boiler or heat pump.
+
 Electricity is displayed in kWh. Gas is returned by Octopus in m³ and converted
 to estimated kWh using the standard UK formula: `m³ × 1.02264 × 39.0 ÷ 3.6`.
 Set the optional `GAS_CALORIFIC_VALUE_MJ_M3` repository variable if you want

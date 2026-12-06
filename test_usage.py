@@ -8,6 +8,7 @@ from usage import (
     reconstruct_predictions,
     build_daily_data,
     build_usage_forecast,
+    build_overnight_advisory,
     fetch_consumption,
     fetch_consumption_intervals,
     fetch_weather,
@@ -149,6 +150,41 @@ class UsageTest(unittest.TestCase):
                 ["2026-11-21T07:00:00+00:00", 0.4],
             ],
         )
+
+    def test_overnight_advisory_recommends_heat_pump_for_comparable_nights(self):
+        intervals = {
+            "electricity_kwh": [],
+            "gas_m3": [],
+        }
+        rows = []
+        for day in range(1, 11):
+            date_text = f"2026-11-{day:02d}"
+            intervals["electricity_kwh"].append([f"{date_text}T04:30:00+00:00", 1.0])
+            intervals["gas_m3"].append([
+                f"{date_text}T07:30:00+00:00",
+                0.02 if day <= 8 else 0.2,
+            ])
+            rows.append({"date": date_text, "temperature_c": 5.0})
+
+        advisory = build_overnight_advisory(
+            intervals,
+            rows,
+            [{"date": "2026-11-25", "temperature_c": 5.0}],
+        )
+        self.assertEqual(advisory["recommendation"], "Run the heat pump overnight")
+        self.assertEqual(advisory["comparable_nights"], 10)
+        self.assertEqual(advisory["likely_without_boiler_pct"], 80)
+
+    def test_overnight_advisory_requires_comparable_history(self):
+        advisory = build_overnight_advisory(
+            {
+                "electricity_kwh": [["2026-11-24T04:30:00+00:00", 1.0]],
+                "gas_m3": [["2026-11-24T07:30:00+00:00", 0.2]],
+            },
+            [{"date": "2026-11-24", "temperature_c": 5.0}],
+            [{"date": "2026-11-25", "temperature_c": 5.0}],
+        )
+        self.assertEqual(advisory["recommendation"], "Not enough comparable nights")
 
     @patch("usage.requests.get")
     def test_weather_archive_requests_full_date_range(self, get):

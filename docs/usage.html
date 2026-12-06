@@ -41,6 +41,10 @@
  .insight{margin:2px 0 10px;font-size:.9rem;color:var(--muted)}
  .insight b{color:var(--text)}
  .scatter-wrap{position:relative;width:100%;height:340px}
+ .overnight-advisory{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:16px 0}
+ .overnight-advisory strong{display:block;font-size:1.25rem;margin:2px 0}
+ .overnight-advisory .temperature{text-align:right;white-space:nowrap}
+ .overnight-advisory .temperature b{display:block;font-size:1.25rem}
  @media(max-width:480px){.chart-wrap{height:380px}.scatter-wrap{height:340px}.panel{padding:10px}}
 </style></head><body>
 <nav><a href="index.html">← Solar forecast</a> · <a href="predictions.html">Prediction tracker</a></nav>
@@ -67,6 +71,17 @@
     </select>
   </div>
 </header>
+<div class="panel overnight-advisory" id="overnight-advisory-panel">
+  <div>
+    <span class="label">Heat-pump overnight advice</span>
+    <strong id="overnight-advisory">Loading 30-minute history...</strong>
+    <small id="overnight-detail"></small>
+  </div>
+  <div class="temperature">
+    <span>Forecast mean</span>
+    <b id="overnight-temperature">—</b>
+  </div>
+</div>
 <div class="panel"><div class="chart-wrap"><canvas id="usage-chart" aria-label="Daily usage, temperature and sunshine chart"></canvas></div></div>
 <div class="summary-head">
   <h2>Summary</h2>
@@ -346,6 +361,22 @@ fetch('usage-data.json')
   .then(loaded => {
     data = loaded;
     $('updated').textContent = 'Updated ' + data.updated;
+    if(data.overnight_advisory){
+      const advisory = data.overnight_advisory;
+      $('overnight-advisory').textContent = advisory.recommendation;
+      $('overnight-detail').textContent = advisory.detail +
+        (advisory.comparable_nights != null
+          ? ' Based on ' + advisory.comparable_nights + ' comparable nights.'
+          : '');
+      $('overnight-temperature').textContent =
+        advisory.forecast_temperature_c != null
+          ? fmt(advisory.forecast_temperature_c) + ' °C'
+          : '—';
+    } else {
+      $('overnight-advisory').textContent = 'Not enough 30-minute history';
+      $('overnight-detail').textContent =
+        'Keep the boiler available until Octopus supplies enough overnight and morning readings.';
+    }
     if(data.gas_conversion){
       const cv = data.gas_conversion.calorific_value_mj_m3;
       const corr = data.gas_conversion.volume_correction;
