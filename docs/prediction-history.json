@@ -436,7 +436,7 @@
         "recent_average_error_kwh": 5.3
       },
       "total_kwh": 31.2,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
@@ -464,7 +464,7 @@
         "recent_average_error_kwh": 5.5
       },
       "total_kwh": 24.5,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
@@ -492,7 +492,7 @@
         "recent_average_error_kwh": 5.6
       },
       "total_kwh": 23.3,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
@@ -520,7 +520,7 @@
         "recent_average_error_kwh": 5.5
       },
       "total_kwh": 23.7,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
@@ -548,7 +548,7 @@
         "recent_average_error_kwh": 5.6
       },
       "total_kwh": 25.4,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
@@ -576,7 +576,7 @@
         "recent_average_error_kwh": 5.5
       },
       "total_kwh": 24.6,
-      "issued_at": "2026-12-06T23:04:03.672645+00:00",
+      "issued_at": "2026-12-06T23:10:09.675713+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
         "electricity": "2026-12-05",
