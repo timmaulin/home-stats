@@ -593,12 +593,12 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     if (
         trial_threshold_c is not None
         and target_temperature <= trial_threshold_c
-        and len(all_night_observations) < 5
     ):
         recommendation = "Trial heat pump 00:00-07:00"
         detail = (
             f"Forecast is at or below the {trial_threshold_c:.1f} °C trial threshold. "
-            f"Only {len(all_night_observations)} complete all-night trial(s) have been recorded."
+            f"{len(all_night_observations)} complete all-night trial(s) recorded; "
+            "confirmation requires at least five nights with 70% avoiding the 7am boiler."
         )
     elif (
         len(all_night_observations) >= 5
