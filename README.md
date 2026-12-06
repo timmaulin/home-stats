@@ -57,11 +57,13 @@ in `usage-data.json`. The first successful run backfills up to the existing
 older intervals.
 
 The usage page also shows a conservative overnight heat-pump advisory. It
-compares nights with at least 0.5 kWh of electricity between 04:00 and 07:00
-against whether gas was used between 07:00 and 09:00 on nights within 3 °C of
-the next forecast temperature. It recommends running the heat pump overnight,
-keeping the boiler available, or staying uncertain. The advisory is
-observational and never controls the boiler or heat pump.
+compares 04:00–07:00 runs against whether gas was used between 07:00 and 09:00
+on nights within 3 °C of the next forecast temperature. A complete all-night
+trial requires at least 3 kWh from 00:00–04:00 and at least 1 kWh from
+04:00–07:00. Until five complete trials are recorded, all-night stays
+experimental and is suggested below the coldest successful 04:00–07:00
+temperature minus 1 °C. The advisory is observational and never controls the
+boiler or heat pump.
 
 Electricity is displayed in kWh. Gas is returned by Octopus in m³ and converted
 to estimated kWh using the standard UK formula: `m³ × 1.02264 × 39.0 ÷ 3.6`.

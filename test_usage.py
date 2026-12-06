@@ -191,6 +191,33 @@ class UsageTest(unittest.TestCase):
         )
         self.assertEqual(advisory["recommendation"], "Not enough comparable nights")
 
+    def test_overnight_advisory_suggests_all_night_trial_below_threshold(self):
+        intervals = {"electricity_kwh": [], "gas_m3": []}
+        rows = []
+        for day in range(1, 5):
+            date_text = f"2026-11-{day:02d}"
+            for hour in (0, 1, 2, 3):
+                intervals["electricity_kwh"].append([
+                    f"{date_text}T{hour:02d}:30:00+00:00", 1.0,
+                ])
+            for hour in (4, 5, 6):
+                intervals["electricity_kwh"].append([
+                    f"{date_text}T{hour:02d}:30:00+00:00", 1.0,
+                ])
+            intervals["gas_m3"].append([
+                f"{date_text}T07:30:00+00:00", 0.02,
+            ])
+            rows.append({"date": date_text, "temperature_c": 5.0})
+
+        advisory = build_overnight_advisory(
+            intervals,
+            rows,
+            [{"date": "2026-11-25", "temperature_c": 3.0}],
+        )
+        self.assertEqual(advisory["recommendation"], "Trial heat pump 00:00-07:00")
+        self.assertEqual(advisory["all_night_experiment"]["trial_threshold_c"], 4.0)
+        self.assertTrue(advisory["all_night_experiment"]["requires_confirmation"])
+
     def test_overnight_advisory_compares_all_night_strategy(self):
         intervals = {"electricity_kwh": [], "gas_m3": []}
         rows = []
@@ -213,9 +240,10 @@ class UsageTest(unittest.TestCase):
         all_night = advisory["strategies"]["all_night"]
         self.assertEqual(all_night["comparable_nights"], 10)
         self.assertEqual(all_night["likely_without_boiler_pct"], 100)
-        self.assertEqual(all_night["observed_success_limit_c"], 5)
-        self.assertEqual(all_night["successful_nights"], 10)
-        self.assertEqual(advisory["recommendation"], "Run the heat pump 04:00-07:00")
+        self.assertEqual(advisory["all_night_experiment"]["observation_count"], 10)
+        self.assertEqual(advisory["all_night_experiment"]["successful_nights"], 10)
+        self.assertEqual(advisory["all_night_experiment"]["trial_threshold_c"], 4.0)
+        self.assertEqual(advisory["recommendation"], "Consider heat pump 00:00-07:00")
 
     @patch("usage.requests.get")
     def test_weather_archive_requests_full_date_range(self, get):

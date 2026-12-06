@@ -78,7 +78,7 @@
     <small id="overnight-detail"></small>
   </div>
   <div class="temperature">
-    <span>All-night observed limit</span>
+    <span>All-night trial threshold</span>
     <b id="overnight-temperature">Calculating...</b>
   </div>
 </div>
@@ -368,10 +368,10 @@ fetch('usage-data.json')
         (advisory.comparable_nights != null
           ? ' Based on ' + advisory.comparable_nights + ' comparable nights.'
           : '');
-      const allNight = advisory.strategies?.all_night;
+      const experiment = advisory.all_night_experiment;
       $('overnight-temperature').textContent =
-        allNight?.observed_success_limit_c != null
-          ? '≤ ' + fmt(allNight.observed_success_limit_c) + ' °C'
+        experiment?.trial_threshold_c != null
+          ? '≤ ' + fmt(experiment.trial_threshold_c) + ' °C'
           : 'Not established';
     } else {
       $('overnight-advisory').textContent = 'Not enough 30-minute history';

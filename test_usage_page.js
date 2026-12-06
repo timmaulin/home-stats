@@ -107,7 +107,7 @@ test('sunshine is summarised, charted and compared with last year', async () => 
   assert.equal(page.charts['scatter-chart'].options.scales.x.title.text, 'Sunshine (hours)');
 });
 
-test('all-night advisory shows the temperature threshold instead of a graph filter', async () => {
+test('all-night advisory shows the trial threshold instead of a graph filter', async () => {
   const rows = days('2026-03-01', '2026-03-31');
   const loaded = {
     updated: 'now',
@@ -127,9 +127,13 @@ test('all-night advisory shows the temperature threshold instead of a graph filt
         all_night: {
           comparable_nights: 3,
           likely_without_boiler_pct: 100,
-          observed_success_limit_c: 6.5,
-          successful_nights: 3,
         },
+      },
+      all_night_experiment: {
+        observation_count: 1,
+        successful_nights: 1,
+        trial_threshold_c: 6.5,
+        requires_confirmation: true,
       },
     },
   };

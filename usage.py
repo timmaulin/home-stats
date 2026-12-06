@@ -471,14 +471,15 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     if not electric_intervals or not gas_intervals:
         return None
 
+    pre_morning_by_date = defaultdict(float)
     all_night_by_date = defaultdict(float)
     morning_by_date = defaultdict(float)
     morning_gas_by_date = defaultdict(float)
     for start, value in electric_intervals:
         local = datetime.fromisoformat(start).astimezone(TZ)
         day = local.date().isoformat()
-        if 0 <= local.hour < 7:
-            all_night_by_date[day] += value
+        if 0 <= local.hour < 4:
+            pre_morning_by_date[day] += value
         if 4 <= local.hour < 7:
             morning_by_date[day] += value
     for start, value in gas_intervals:
@@ -495,6 +496,31 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     target_temperature = target.get("temperature_c")
     if target_temperature is None:
         return None
+
+    morning_success_temperatures = [
+        temperatures[day]
+        for day, morning_kwh in morning_by_date.items()
+        if morning_kwh >= 1.0
+        and day in temperatures
+        and morning_gas_by_date[day] < 0.1
+    ]
+    for day, morning_kwh in morning_by_date.items():
+        if pre_morning_by_date[day] >= 3.0 and morning_kwh >= 1.0:
+            all_night_by_date[day] = pre_morning_by_date[day] + morning_kwh
+
+    all_night_observations = [
+        {
+            "day": day,
+            "temperature": temperatures[day],
+            "overnight_kwh": overnight_kwh,
+            "boiler_used": morning_gas_by_date[day] >= 0.1,
+        }
+        for day, overnight_kwh in all_night_by_date.items()
+        if day in temperatures
+    ]
+    trial_threshold_c = None
+    if morning_success_temperatures:
+        trial_threshold_c = round((min(morning_success_temperatures) - 1.0) * 2) / 2
 
     def strategy(mode):
         by_date = morning_by_date if mode == "morning" else all_night_by_date
@@ -551,7 +577,40 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     morning = strategies["morning"]
     all_night = strategies["all_night"]
 
-    if morning and morning["comparable_nights"] >= 5:
+    all_night_successes = sum(
+        not observation["boiler_used"]
+        for observation in all_night_observations
+    )
+    all_night_experiment = {
+        "observation_count": len(all_night_observations),
+        "successful_nights": all_night_successes,
+        "trial_threshold_c": trial_threshold_c,
+        "requires_confirmation": len(all_night_observations) < 5,
+    }
+    if all_night is not None:
+        all_night["experiment"] = all_night_experiment
+
+    if (
+        trial_threshold_c is not None
+        and target_temperature <= trial_threshold_c
+        and len(all_night_observations) < 5
+    ):
+        recommendation = "Trial heat pump 00:00-07:00"
+        detail = (
+            f"Forecast is at or below the {trial_threshold_c:.1f} °C trial threshold. "
+            f"Only {len(all_night_observations)} complete all-night trial(s) have been recorded."
+        )
+    elif (
+        len(all_night_observations) >= 5
+        and all_night_successes * 100 >= len(all_night_observations) * 70
+    ):
+        recommendation = "Consider heat pump 00:00-07:00"
+        detail = (
+            f"{round(100 * all_night_successes / len(all_night_observations))}% of "
+            f"{len(all_night_observations)} complete all-night trials avoided a 7am boiler run."
+        )
+
+    elif morning and morning["comparable_nights"] >= 5:
         likely_pct = morning["likely_without_boiler_pct"]
         if likely_pct >= 70:
             recommendation = "Run the heat pump 04:00-07:00"
@@ -575,6 +634,7 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
             "comparable_nights": 0,
             "likely_without_boiler_pct": None,
             "strategies": strategies,
+            "all_night_experiment": all_night_experiment,
             "comparable_dates": [],
         }
 
@@ -586,6 +646,7 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
         "comparable_nights": morning["comparable_nights"] if morning else all_night["comparable_nights"],
         "likely_without_boiler_pct": morning["likely_without_boiler_pct"] if morning else all_night["likely_without_boiler_pct"],
         "strategies": strategies,
+        "all_night_experiment": all_night_experiment,
         "comparable_dates": morning["comparable_dates"] if morning else all_night["comparable_dates"],
     }
 
