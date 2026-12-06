@@ -171,9 +171,14 @@ class UsageTest(unittest.TestCase):
             rows,
             [{"date": "2026-11-25", "temperature_c": 5.0}],
         )
-        self.assertEqual(advisory["recommendation"], "Run the heat pump overnight")
+        self.assertEqual(advisory["recommendation"], "Run the heat pump 04:00-07:00")
         self.assertEqual(advisory["comparable_nights"], 10)
         self.assertEqual(advisory["likely_without_boiler_pct"], 80)
+        self.assertEqual(advisory["comparable_dates"], [
+            "2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04",
+            "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08",
+            "2026-11-09", "2026-11-10",
+        ])
 
     def test_overnight_advisory_requires_comparable_history(self):
         advisory = build_overnight_advisory(
@@ -185,6 +190,30 @@ class UsageTest(unittest.TestCase):
             [{"date": "2026-11-25", "temperature_c": 5.0}],
         )
         self.assertEqual(advisory["recommendation"], "Not enough comparable nights")
+
+    def test_overnight_advisory_compares_all_night_strategy(self):
+        intervals = {"electricity_kwh": [], "gas_m3": []}
+        rows = []
+        for day in range(1, 11):
+            date_text = f"2026-11-{day:02d}"
+            for hour in (0, 1, 2, 3, 4, 5, 6):
+                intervals["electricity_kwh"].append([
+                    f"{date_text}T{hour:02d}:30:00+00:00", 1.0,
+                ])
+            intervals["gas_m3"].append([
+                f"{date_text}T07:30:00+00:00", 0.02,
+            ])
+            rows.append({"date": date_text, "temperature_c": 5.0})
+
+        advisory = build_overnight_advisory(
+            intervals,
+            rows,
+            [{"date": "2026-11-25", "temperature_c": 5.0}],
+        )
+        all_night = advisory["strategies"]["all_night"]
+        self.assertEqual(all_night["comparable_nights"], 10)
+        self.assertEqual(all_night["likely_without_boiler_pct"], 100)
+        self.assertEqual(advisory["recommendation"], "Run the heat pump 04:00-07:00")
 
     @patch("usage.requests.get")
     def test_weather_archive_requests_full_date_range(self, get):

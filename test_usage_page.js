@@ -17,7 +17,7 @@ function days(start, end) {
   return rows;
 }
 
-async function loadPage(rows) {
+async function loadPage(rows, loadedOverride) {
   const elements = {};
   const defaults = {range: '60', mode: 'daily', comparison: 'year', fuel: 'gas', weather: 'temperature'};
   const element = id => elements[id] ||= {
@@ -34,7 +34,7 @@ async function loadPage(rows) {
     document: {getElementById: element, documentElement: {}, body: {}},
     getComputedStyle: () => ({getPropertyValue: () => '#123456', fontFamily: 'sans-serif'}),
     Chart, window: {matchMedia: () => ({addEventListener() {}})},
-    fetch: async () => ({ok: true, json: async () => ({updated: 'now', days: rows})}),
+    fetch: async () => ({ok: true, json: async () => loadedOverride || {updated: 'now', days: rows}}),
   };
   vm.runInNewContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
@@ -105,4 +105,36 @@ test('sunshine is summarised, charted and compared with last year', async () => 
   page.element('weather').value = 'sunshine';
   page.element('weather').change();
   assert.equal(page.charts['scatter-chart'].options.scales.x.title.text, 'Sunshine (hours)');
+});
+
+test('comparable nights option filters the usage chart', async () => {
+  const rows = days('2026-03-01', '2026-03-31');
+  const loaded = {
+    updated: 'now',
+    days: rows,
+    overnight_advisory: {
+      recommendation: 'Run the heat pump 04:00-07:00',
+      detail: 'Comparable mornings avoided the boiler.',
+      comparable_nights: 3,
+      forecast_temperature_c: 5,
+      comparable_dates: ['2026-03-25', '2026-03-26', '2026-03-27'],
+      strategies: {
+        morning: {
+          comparable_nights: 3,
+          likely_without_boiler_pct: 100,
+          average_overnight_kwh: 2.4,
+          comparable_dates: ['2026-03-25', '2026-03-26', '2026-03-27'],
+        },
+        all_night: null,
+      },
+    },
+  };
+  const page = await loadPage(rows, loaded);
+  page.element('overnight-strategy').value = 'morning';
+  page.element('range').value = 'comparable';
+  page.element('range').change();
+  const chart = page.charts['usage-chart'];
+  assert.equal(chart.data.labels.length, 3);
+  assert.equal(chart.data.labels[0], '25 Mar');
+  assert.equal(chart.data.labels.at(-1), '27 Mar');
 });

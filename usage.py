@@ -462,7 +462,7 @@ def build_usage_forecast(rows, weather_forecast):
 
 
 def build_overnight_advisory(intervals, rows, weather_forecast):
-    """Compare the next-night forecast with nights that used measurable overnight electricity."""
+    """Compare all-night and 04:00-07:00 heat-pump patterns with 07:00 boiler use."""
     if not weather_forecast:
         return None
 
@@ -471,12 +471,16 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     if not electric_intervals or not gas_intervals:
         return None
 
-    overnight_by_date = defaultdict(float)
+    all_night_by_date = defaultdict(float)
+    morning_by_date = defaultdict(float)
     morning_gas_by_date = defaultdict(float)
     for start, value in electric_intervals:
         local = datetime.fromisoformat(start).astimezone(TZ)
+        day = local.date().isoformat()
+        if 0 <= local.hour < 7:
+            all_night_by_date[day] += value
         if 4 <= local.hour < 7:
-            overnight_by_date[local.date().isoformat()] += value
+            morning_by_date[day] += value
     for start, value in gas_intervals:
         local = datetime.fromisoformat(start).astimezone(TZ)
         if 7 <= local.hour < 9:
@@ -492,50 +496,77 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
     if target_temperature is None:
         return None
 
-    comparable = []
-    for day, overnight_kwh in overnight_by_date.items():
-        if overnight_kwh < 0.5 or day not in temperatures or day not in morning_gas_by_date:
-            continue
-        temperature = temperatures[day]
-        distance = abs(temperature - target_temperature)
-        if distance <= 3:
-            comparable.append({
-                "distance": distance,
-                "overnight_kwh": overnight_kwh,
-                "boiler_used": morning_gas_by_date[day] >= 0.1,
-            })
+    def strategy(mode):
+        by_date = morning_by_date if mode == "morning" else all_night_by_date
+        minimum_kwh = 1.0 if mode == "morning" else 4.0
+        comparable = []
+        for day, overnight_kwh in by_date.items():
+            if overnight_kwh < minimum_kwh or day not in temperatures:
+                continue
+            distance = abs(temperatures[day] - target_temperature)
+            if distance <= 3:
+                comparable.append({
+                    "day": day,
+                    "distance": distance,
+                    "overnight_kwh": overnight_kwh,
+                    "boiler_used": morning_gas_by_date[day] >= 0.1,
+                })
+        comparable.sort(key=lambda item: item["distance"])
+        comparable = comparable[:12]
+        if not comparable:
+            return None
+        without_boiler = sum(not item["boiler_used"] for item in comparable)
+        likely_pct = round(100 * without_boiler / len(comparable))
+        return {
+            "comparable_nights": len(comparable),
+            "likely_without_boiler_pct": likely_pct,
+            "average_overnight_kwh": round(mean([item["overnight_kwh"] for item in comparable]), 2),
+            "comparable_dates": sorted({item["day"] for item in comparable}),
+        }
 
-    comparable.sort(key=lambda item: item["distance"])
-    comparable = comparable[:12]
-    if len(comparable) < 5:
+    strategies = {
+        "morning": strategy("morning"),
+        "all_night": strategy("all_night"),
+    }
+    morning = strategies["morning"]
+    all_night = strategies["all_night"]
+
+    if morning and morning["comparable_nights"] >= 5:
+        likely_pct = morning["likely_without_boiler_pct"]
+        if likely_pct >= 70:
+            recommendation = "Run the heat pump 04:00-07:00"
+            detail = f"{likely_pct}% of comparable mornings avoided a 7am boiler run."
+        elif likely_pct <= 30:
+            recommendation = "Keep the boiler available"
+            detail = f"{100 - likely_pct}% of comparable mornings used gas around 7am."
+        else:
+            recommendation = "Uncertain"
+            detail = f"The comparable mornings split: {likely_pct}% avoided the morning boiler."
+    elif all_night and all_night["comparable_nights"] >= 5:
+        likely_pct = all_night["likely_without_boiler_pct"]
+        recommendation = "Consider heat pump from 00:00" if likely_pct >= 70 else "Keep the boiler available"
+        detail = f"{likely_pct}% of comparable all-night periods avoided a 7am boiler run."
+    else:
         return {
             "date": target["date"],
             "forecast_temperature_c": round(target_temperature, 1),
             "recommendation": "Not enough comparable nights",
             "detail": "Keep the boiler available until more 30-minute history is collected.",
-            "comparable_nights": len(comparable),
+            "comparable_nights": 0,
             "likely_without_boiler_pct": None,
+            "strategies": strategies,
+            "comparable_dates": [],
         }
-
-    without_boiler = sum(not item["boiler_used"] for item in comparable)
-    likely_pct = round(100 * without_boiler / len(comparable))
-    if likely_pct >= 70:
-        recommendation = "Run the heat pump overnight"
-        detail = f"{likely_pct}% of comparable nights avoided a 7am boiler run."
-    elif likely_pct <= 30:
-        recommendation = "Keep the boiler available"
-        detail = f"{100 - likely_pct}% of comparable nights used gas around 7am."
-    else:
-        recommendation = "Uncertain"
-        detail = f"The comparable nights split: {likely_pct}% avoided the morning boiler."
 
     return {
         "date": target["date"],
         "forecast_temperature_c": round(target_temperature, 1),
         "recommendation": recommendation,
         "detail": detail,
-        "comparable_nights": len(comparable),
-        "likely_without_boiler_pct": likely_pct,
+        "comparable_nights": morning["comparable_nights"] if morning else all_night["comparable_nights"],
+        "likely_without_boiler_pct": morning["likely_without_boiler_pct"] if morning else all_night["likely_without_boiler_pct"],
+        "strategies": strategies,
+        "comparable_dates": morning["comparable_dates"] if morning else all_night["comparable_dates"],
     }
 
 
