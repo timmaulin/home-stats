@@ -24,6 +24,7 @@ FORECAST_DAYS = 7
 # Usage before the heating system changed is not comparable, so it is not used for training.
 HEATING_CHANGE_DATE = "2025-09-15"
 RECENT_DAYS = 7
+USAGE_REFRESH_DAYS = 7
 MIN_TRAINING_DAYS = 30
 BACKTEST_DAYS = 90
 BACKTEST_REFIT_DAYS = 7
@@ -103,9 +104,10 @@ def usage_fetch_window(existing_rows, end_day):
     if not saved_days:
         return history_start, end_day
     last_saved_day = max(saved_days)
-    if last_saved_day >= end_day:
-        return end_day + timedelta(days=1), end_day
-    start_day = max(last_saved_day + timedelta(days=1), history_start)
+    start_day = max(
+        min(last_saved_day, end_day) - timedelta(days=USAGE_REFRESH_DAYS - 1),
+        history_start,
+    )
     return start_day, end_day
 
 
@@ -528,23 +530,7 @@ def main():
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
 
-    _, total_history_complete = ensure_usage_history(existing_rows, end_day)
     fetch_start, fetch_end = usage_fetch_window(existing_rows, end_day)
-    if total_history_complete:
-        print(f"Usage history already up to date through {end_day.isoformat()}; skipping Octopus fetch.")
-        rows = existing_rows
-        OUT_DIR.mkdir(exist_ok=True)
-        data = {
-            "updated": datetime.now(TZ).strftime("%a %d %b %Y %H:%M"),
-            "gas_conversion": {
-                "volume_correction": GAS_VOLUME_CORRECTION,
-                "calorific_value_mj_m3": GAS_CALORIFIC_VALUE_MJ_M3,
-            },
-            "days": rows,
-        }
-        (OUT_DIR / "usage-data.json").write_text(json.dumps(data, indent=2) + "\n")
-        print(f"Wrote {len(rows)} usage days to {OUT_DIR}/usage-data.json")
-        return
 
     period_from = datetime.combine(
         fetch_start, datetime.min.time(), tzinfo=TZ

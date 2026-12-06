@@ -81,7 +81,12 @@ class UsageTest(unittest.TestCase):
     def test_usage_fetch_window_starts_after_last_saved_day(self):
         end = date(2026, 11, 24)
         rows = [{"date": "2026-11-20"}, {"date": "2026-11-21"}]
-        self.assertEqual(usage_fetch_window(rows, end), (date(2026, 11, 22), end))
+        self.assertEqual(usage_fetch_window(rows, end), (date(2026, 11, 15), end))
+
+    def test_usage_fetch_window_refreshes_complete_history(self):
+        end = date(2026, 11, 24)
+        rows = [{"date": "2026-11-23"}, {"date": "2026-11-24"}]
+        self.assertEqual(usage_fetch_window(rows, end), (date(2026, 11, 18), end))
 
     @patch("usage.octopus_get")
     def test_consumption_fetches_all_pages(self, get):
