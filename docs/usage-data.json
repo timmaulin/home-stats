@@ -1,5 +1,5 @@
 {
-  "updated": "Sun 06 Dec 2026 23:12",
+  "updated": "Sun 06 Dec 2026 23:24",
   "gas_conversion": {
     "volume_correction": 1.02264,
     "calorific_value_mj_m3": 39.0
@@ -284799,9 +284799,63 @@
   "overnight_advisory": {
     "date": "2026-12-06",
     "forecast_temperature_c": 8.5,
-    "recommendation": "Run the heat pump overnight",
-    "detail": "75% of comparable nights avoided a 7am boiler run.",
+    "recommendation": "Run the heat pump 04:00-07:00",
+    "detail": "75% of comparable mornings avoided a 7am boiler run.",
     "comparable_nights": 12,
-    "likely_without_boiler_pct": 75
+    "likely_without_boiler_pct": 75,
+    "strategies": {
+      "morning": {
+        "comparable_nights": 12,
+        "likely_without_boiler_pct": 75,
+        "average_overnight_kwh": 1.66,
+        "comparable_dates": [
+          "2025-10-23",
+          "2025-10-24",
+          "2025-11-15",
+          "2025-11-28",
+          "2025-12-07",
+          "2025-12-11",
+          "2026-01-12",
+          "2026-02-27",
+          "2026-03-01",
+          "2026-04-12",
+          "2026-10-18",
+          "2026-11-03"
+        ]
+      },
+      "all_night": {
+        "comparable_nights": 12,
+        "likely_without_boiler_pct": 58,
+        "average_overnight_kwh": 5.95,
+        "comparable_dates": [
+          "2025-10-25",
+          "2025-11-15",
+          "2025-11-28",
+          "2025-12-06",
+          "2025-12-10",
+          "2025-12-18",
+          "2026-01-20",
+          "2026-02-11",
+          "2026-02-23",
+          "2026-03-30",
+          "2026-04-06",
+          "2026-12-05"
+        ]
+      }
+    },
+    "comparable_dates": [
+      "2025-10-23",
+      "2025-10-24",
+      "2025-11-15",
+      "2025-11-28",
+      "2025-12-07",
+      "2025-12-11",
+      "2026-01-12",
+      "2026-02-27",
+      "2026-03-01",
+      "2026-04-12",
+      "2026-10-18",
+      "2026-11-03"
+    ]
   }
 }
