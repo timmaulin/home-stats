@@ -52,6 +52,16 @@ test('14 months uses calendar dates and retains year labels', async () => {
   assert.equal(labels.length, 424);
 });
 
+test('last week selects the latest seven readings', async () => {
+  const page = await loadPage(days('2026-03-01', '2026-03-31'));
+  page.element('range').value = '7';
+  page.element('range').change();
+  const chart = page.charts['usage-chart'];
+  assert.equal(chart.data.labels.length, 7);
+  assert.equal(chart.data.labels[0], '25 Mar');
+  assert.equal(chart.data.labels.at(-1), '31 Mar');
+});
+
 test('year-on-year compares matching dates and permits zero temperature', async () => {
   const page = await loadPage(days('2024-01-01', '2026-03-31'));
   page.element('range').value = '30';
