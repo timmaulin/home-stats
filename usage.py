@@ -532,34 +532,16 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
             "comparable_dates": sorted({item["day"] for item in comparable}),
         }
         if mode == "all_night" and len(all_observations) >= 5:
-            candidates = sorted({
-                round(item["temperature"], 1)
+            successful_temperatures = [
+                item["temperature"]
                 for item in all_observations
-            })
-            best = None
-            for threshold in candidates:
-                predicted_without_boiler = [
-                    item for item in all_observations
-                    if item["temperature"] <= threshold
-                ]
-                if not predicted_without_boiler:
-                    continue
-                accuracy = sum(not item["boiler_used"] for item in predicted_without_boiler)
-                accuracy = round(100 * accuracy / len(predicted_without_boiler))
-                if best is None or (
-                    accuracy > best["accuracy"]
-                    or (accuracy == best["accuracy"]
-                        and len(predicted_without_boiler) > best["nights"])
-                ):
-                    best = {
-                        "threshold": threshold,
-                        "accuracy": accuracy,
-                        "nights": len(predicted_without_boiler),
-                    }
-            if best and best["nights"] >= 5:
-                result["temperature_threshold_c"] = best["threshold"]
-                result["threshold_accuracy_pct"] = best["accuracy"]
-                result["threshold_nights"] = best["nights"]
+                if not item["boiler_used"]
+            ]
+            if len(successful_temperatures) >= 5:
+                result["observed_success_limit_c"] = round(
+                    max(successful_temperatures), 1
+                )
+                result["successful_nights"] = len(successful_temperatures)
         return result
 
     strategies = {

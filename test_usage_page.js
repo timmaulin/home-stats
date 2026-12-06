@@ -127,8 +127,8 @@ test('all-night advisory shows the temperature threshold instead of a graph filt
         all_night: {
           comparable_nights: 3,
           likely_without_boiler_pct: 100,
-          temperature_threshold_c: 6.5,
-          threshold_accuracy_pct: 100,
+          observed_success_limit_c: 6.5,
+          successful_nights: 3,
         },
       },
     },

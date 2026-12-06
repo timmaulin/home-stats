@@ -213,8 +213,8 @@ class UsageTest(unittest.TestCase):
         all_night = advisory["strategies"]["all_night"]
         self.assertEqual(all_night["comparable_nights"], 10)
         self.assertEqual(all_night["likely_without_boiler_pct"], 100)
-        self.assertEqual(all_night["temperature_threshold_c"], 5)
-        self.assertEqual(all_night["threshold_accuracy_pct"], 100)
+        self.assertEqual(all_night["observed_success_limit_c"], 5)
+        self.assertEqual(all_night["successful_nights"], 10)
         self.assertEqual(advisory["recommendation"], "Run the heat pump 04:00-07:00")
 
     @patch("usage.requests.get")
