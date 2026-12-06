@@ -92,6 +92,32 @@ def fetch_consumption(path, api_key, period_from, period_to):
     return dict(daily)
 
 
+def fetch_consumption_intervals(path, api_key, period_from, period_to):
+    intervals = defaultdict(float)
+    url = f"{BASE_URL}{path}/consumption/"
+    params = {
+        "period_from": period_from.isoformat(),
+        "period_to": period_to.isoformat(),
+        "page_size": 1000,
+    }
+    while url:
+        try:
+            payload = octopus_get(url, api_key, params=params)
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code == 410:
+                print(f"::warning::Octopus API ended the pagination window early for {path}; stopping fetch.")
+                break
+            raise
+        for result in payload.get("results", []):
+            start = datetime.fromisoformat(
+                result["interval_start"].replace("Z", "+00:00")
+            ).astimezone(TZ)
+            intervals[start.isoformat()] += float(result["consumption"])
+        url = payload.get("next")
+        params = None
+    return dict(intervals)
+
+
 def usage_fetch_window(existing_rows, end_day):
     history_start, _ = history_bounds(end_day)
     if not existing_rows:
@@ -152,6 +178,41 @@ def fetch_meter_usage(prop, api_key, period_from, period_to):
         )
         for day, value in values.items():
             gas[day] += value
+
+    return dict(electricity), dict(gas)
+
+
+def fetch_meter_intervals(prop, api_key, period_from, period_to):
+    electricity = defaultdict(float)
+    gas = defaultdict(float)
+
+    for point in prop.get("electricity_meter_points", []):
+        if point.get("is_export"):
+            continue
+        meter = select_meter(point)
+        if not meter:
+            continue
+        values = fetch_consumption_intervals(
+            f"/v1/electricity-meter-points/{point['mpan']}/meters/{meter['serial_number']}",
+            api_key,
+            period_from,
+            period_to,
+        )
+        for start, value in values.items():
+            electricity[start] += value
+
+    for point in prop.get("gas_meter_points", []):
+        meter = select_meter(point)
+        if not meter:
+            continue
+        values = fetch_consumption_intervals(
+            f"/v1/gas-meter-points/{point['mprn']}/meters/{meter['serial_number']}",
+            api_key,
+            period_from,
+            period_to,
+        )
+        for start, value in values.items():
+            gas[start] += value
 
     return dict(electricity), dict(gas)
 
@@ -448,6 +509,43 @@ def merge_history(existing_rows, refreshed_rows):
     return [by_date[day] for day in sorted(by_date)]
 
 
+def interval_fetch_window(existing_intervals, end_day):
+    history_start, _ = history_bounds(end_day)
+    if not existing_intervals:
+        return history_start, end_day
+    saved_starts = [
+        start
+        for values in existing_intervals.values()
+        for start, _ in values
+        if start
+    ]
+    if not saved_starts:
+        return history_start, end_day
+    last_saved_day = max(
+        datetime.fromisoformat(start).astimezone(TZ).date()
+        for start in saved_starts
+    )
+    start_day = max(
+        min(last_saved_day, end_day) - timedelta(days=USAGE_REFRESH_DAYS - 1),
+        history_start,
+    )
+    return start_day, end_day
+
+
+def merge_intervals(existing, refreshed):
+    merged = {}
+    for fuel in ("electricity_kwh", "gas_m3"):
+        by_start = {
+            start: value
+            for start, value in existing.get(fuel, [])
+        }
+        for start, value in refreshed.get(fuel, []):
+            by_start[start] = value
+        merged[fuel] = [[start, round(value, 6)]
+                         for start, value in sorted(by_start.items())]
+    return merged
+
+
 def history_bounds(end_day):
     return end_day - timedelta(days=HISTORY_DAYS - 1), end_day
 
@@ -524,9 +622,12 @@ def main():
     end_day = datetime.now(TZ).date() - timedelta(days=1)
     history_path = OUT_DIR / "usage-data.json"
     existing_rows = []
+    existing_intervals = {}
     if history_path.exists():
         try:
-            existing_rows = json.loads(history_path.read_text()).get("days", [])
+            existing_data = json.loads(history_path.read_text())
+            existing_rows = existing_data.get("days", [])
+            existing_intervals = existing_data.get("intervals", {})
         except (json.JSONDecodeError, OSError) as exc:
             raise RuntimeError(f"Could not read existing usage history: {exc}") from exc
 
@@ -548,6 +649,25 @@ def main():
             raise RuntimeError(f"Could not read prediction history: {exc}") from exc
 
     electricity, gas = fetch_meter_usage(prop, api_key, period_from, period_to)
+    interval_start, interval_end = interval_fetch_window(existing_intervals, end_day)
+    interval_period_from = datetime.combine(
+        interval_start, datetime.min.time(), tzinfo=TZ
+    ).astimezone(timezone.utc)
+    interval_period_to = datetime.combine(
+        interval_end + timedelta(days=1), datetime.min.time(), tzinfo=TZ
+    ).astimezone(timezone.utc)
+    electricity_intervals, gas_intervals = fetch_meter_intervals(
+        prop, api_key, interval_period_from, interval_period_to
+    )
+    refreshed_intervals = {
+        "electricity_kwh": [
+            [start, value] for start, value in sorted(electricity_intervals.items())
+        ],
+        "gas_m3": [
+            [start, value] for start, value in sorted(gas_intervals.items())
+        ],
+    }
+    intervals = merge_intervals(existing_intervals, refreshed_intervals)
     latitude, longitude = fetch_coordinates(prop["postcode"])
     weather_start = weather_start_day(existing_rows, fetch_start)
     temperatures, sunshine = fetch_weather(latitude, longitude, weather_start, fetch_end)
@@ -567,6 +687,7 @@ def main():
             "volume_correction": GAS_VOLUME_CORRECTION,
             "calorific_value_mj_m3": GAS_CALORIFIC_VALUE_MJ_M3,
         },
+        "intervals": intervals,
         "days": rows,
     }
     if forecast:

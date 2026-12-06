@@ -51,6 +51,11 @@ preferred. Year-on-year comparisons
 are hidden for a metric if either period has missing readings, or if the
 selected period includes 29 February (which has no matching date).
 
+The usage export also stores raw Octopus 30-minute electricity and gas readings
+in `usage-data.json`. The first successful run backfills up to the existing
+730-day history window; later runs refresh the latest seven days and preserve
+older intervals.
+
 Electricity is displayed in kWh. Gas is returned by Octopus in m³ and converted
 to estimated kWh using the standard UK formula: `m³ × 1.02264 × 39.0 ÷ 3.6`.
 Set the optional `GAS_CALORIFIC_VALUE_MJ_M3` repository variable if you want

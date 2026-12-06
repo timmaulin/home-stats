@@ -9,6 +9,7 @@ from usage import (
     build_daily_data,
     build_usage_forecast,
     fetch_consumption,
+    fetch_consumption_intervals,
     fetch_weather,
     fetch_weather_forecast,
     fit_weather_adjustment,
@@ -16,6 +17,8 @@ from usage import (
     gas_m3_to_kwh,
     history_bounds,
     merge_history,
+    merge_intervals,
+    interval_fetch_window,
     select_meter,
     select_property,
     usage_fetch_window,
@@ -100,6 +103,52 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(result, {"2026-11-24": 3, "2024-11-25": 2})
         self.assertEqual(get.call_args_list[0].kwargs["params"]["period_from"], start.isoformat())
         self.assertIsNone(get.call_args_list[1].kwargs["params"])
+
+    @patch("usage.octopus_get")
+    def test_consumption_intervals_preserve_local_start_times(self, get):
+        get.return_value = {
+            "results": [{
+                "interval_start": "2026-11-24T04:30:00Z",
+                "consumption": 0.25,
+            }],
+            "next": None,
+        }
+        start = datetime(2024, 11, 25, tzinfo=timezone.utc)
+        end = datetime(2026, 11, 25, tzinfo=timezone.utc)
+        result = fetch_consumption_intervals("/meter", "key", start, end)
+        self.assertEqual(result, {"2026-11-24T04:30:00+00:00": 0.25})
+        self.assertNotIn("group_by", get.call_args.kwargs["params"])
+
+    def test_interval_history_backfills_missing_data_and_merges_refreshes(self):
+        end = date(2026, 11, 24)
+        self.assertEqual(
+            interval_fetch_window({}, end),
+            (date(2024, 11, 25), end),
+        )
+        existing = {
+            "electricity_kwh": [["2026-11-20T04:30:00+00:00", 0.2]],
+            "gas_m3": [["2026-11-20T04:30:00+00:00", 0.1]],
+        }
+        self.assertEqual(
+            interval_fetch_window(existing, end),
+            (date(2026, 11, 14), end),
+        )
+        refreshed = {
+            "electricity_kwh": [["2026-11-20T04:30:00+00:00", 0.3]],
+            "gas_m3": [["2026-11-21T07:00:00+00:00", 0.4]],
+        }
+        merged = merge_intervals(existing, refreshed)
+        self.assertEqual(
+            merged["electricity_kwh"],
+            [["2026-11-20T04:30:00+00:00", 0.3]],
+        )
+        self.assertEqual(
+            merged["gas_m3"],
+            [
+                ["2026-11-20T04:30:00+00:00", 0.1],
+                ["2026-11-21T07:00:00+00:00", 0.4],
+            ],
+        )
 
     @patch("usage.requests.get")
     def test_weather_archive_requests_full_date_range(self, get):
