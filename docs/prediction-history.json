@@ -418,169 +418,169 @@
     },
     {
       "date": "2026-12-07",
-      "temperature_c": 7.1,
-      "sunshine_hours": 4.2,
-      "electricity_kwh": 15.1,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 6.4,
+      "sunshine_hours": 3.16,
+      "electricity_kwh": 16.6,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 1.9,
         "recent_average_error_kwh": 2.0
       },
-      "days_ahead": 3,
-      "gas_kwh": 14.2,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 2,
+      "gas_kwh": 14.6,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 4.3,
-        "recent_average_error_kwh": 5.4
+        "days": 90,
+        "typical_error_kwh": 4.4,
+        "recent_average_error_kwh": 5.3
       },
-      "total_kwh": 29.3,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 31.2,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     },
     {
       "date": "2026-12-08",
-      "temperature_c": 7.7,
-      "sunshine_hours": 2.58,
-      "electricity_kwh": 15.3,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 8.3,
+      "sunshine_hours": 2.38,
+      "electricity_kwh": 16.7,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 1.9,
-        "recent_average_error_kwh": 2.0
+        "days": 90,
+        "typical_error_kwh": 2.0,
+        "recent_average_error_kwh": 2.1
       },
-      "days_ahead": 4,
-      "gas_kwh": 11.9,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 3,
+      "gas_kwh": 7.8,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 4.4,
         "recent_average_error_kwh": 5.5
       },
-      "total_kwh": 27.2,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 24.5,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     },
     {
       "date": "2026-12-09",
-      "temperature_c": 8.5,
-      "sunshine_hours": 6.15,
-      "electricity_kwh": 14.7,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 9.3,
+      "sunshine_hours": 6.18,
+      "electricity_kwh": 16.0,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 2.0,
         "recent_average_error_kwh": 2.1
       },
-      "days_ahead": 5,
-      "gas_kwh": 10.0,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 4,
+      "gas_kwh": 7.3,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 4.3,
-        "recent_average_error_kwh": 5.3
+        "days": 90,
+        "typical_error_kwh": 4.4,
+        "recent_average_error_kwh": 5.6
       },
-      "total_kwh": 24.7,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 23.3,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     },
     {
       "date": "2026-12-10",
-      "temperature_c": 6.9,
-      "sunshine_hours": 0.91,
-      "electricity_kwh": 15.7,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 9.0,
+      "sunshine_hours": 3.59,
+      "electricity_kwh": 16.4,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 2.1,
-        "recent_average_error_kwh": 2.2
+        "recent_average_error_kwh": 2.1
       },
-      "days_ahead": 6,
-      "gas_kwh": 15.1,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 5,
+      "gas_kwh": 7.3,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 4.7,
-        "recent_average_error_kwh": 5.4
+        "days": 90,
+        "typical_error_kwh": 4.3,
+        "recent_average_error_kwh": 5.5
       },
-      "total_kwh": 30.8,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 23.7,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     },
     {
       "date": "2026-12-11",
-      "temperature_c": 8.8,
-      "sunshine_hours": 6.36,
-      "electricity_kwh": 14.5,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 7.8,
+      "sunshine_hours": 0.42,
+      "electricity_kwh": 17.0,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 2.2,
-        "recent_average_error_kwh": 2.3
+        "days": 90,
+        "typical_error_kwh": 2.1,
+        "recent_average_error_kwh": 2.2
       },
-      "days_ahead": 7,
-      "gas_kwh": 9.4,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 6,
+      "gas_kwh": 8.4,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 4.6,
-        "recent_average_error_kwh": 5.3
+        "recent_average_error_kwh": 5.6
       },
-      "total_kwh": 23.9,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 25.4,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     },
     {
       "date": "2026-12-12",
-      "temperature_c": 7.3,
-      "sunshine_hours": 7.25,
-      "electricity_kwh": 14.5,
-      "electricity_recent_average_kwh": 15.4,
+      "temperature_c": 7.7,
+      "sunshine_hours": 3.95,
+      "electricity_kwh": 16.4,
+      "electricity_recent_average_kwh": 16.7,
       "electricity_accuracy": {
-        "days": 89,
+        "days": 90,
         "typical_error_kwh": 2.2,
         "recent_average_error_kwh": 2.4
       },
-      "days_ahead": 8,
-      "gas_kwh": 12.4,
-      "gas_recent_average_kwh": 16.8,
+      "days_ahead": 7,
+      "gas_kwh": 8.2,
+      "gas_recent_average_kwh": 12.0,
       "gas_accuracy": {
-        "days": 89,
-        "typical_error_kwh": 4.7,
-        "recent_average_error_kwh": 5.4
+        "days": 90,
+        "typical_error_kwh": 4.6,
+        "recent_average_error_kwh": 5.5
       },
-      "total_kwh": 26.9,
-      "issued_at": "2026-12-06T09:14:06.482193+00:00",
+      "total_kwh": 24.6,
+      "issued_at": "2026-12-06T23:04:03.672645+00:00",
       "method": "7-day average adjusted for forecast temperature and sunshine change",
       "latest_reading": {
-        "electricity": "2026-12-04",
-        "gas": "2026-12-04"
+        "electricity": "2026-12-05",
+        "gas": "2026-12-05"
       },
       "training_from": "2025-09-15"
     }
