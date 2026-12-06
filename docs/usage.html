@@ -63,7 +63,6 @@
       <option value="365">Last year</option>
       <option value="14m">Last 14 months</option>
       <option value="730">Last 2 years</option>
-      <option value="comparable">Comparable nights</option>
       <option value="all">All data</option>
     </select>
     <select id="mode" aria-label="Smoothing">
@@ -77,17 +76,10 @@
     <span class="label">Heat-pump overnight advice</span>
     <strong id="overnight-advisory">Loading 30-minute history...</strong>
     <small id="overnight-detail"></small>
-    <div class="controls" style="margin-top:8px">
-      <select id="overnight-strategy" aria-label="Overnight strategy">
-        <option value="morning">04:00-07:00 heat pump</option>
-        <option value="all_night">All night</option>
-      </select>
-      <button type="button" id="show-comparable">Show comparable nights</button>
-    </div>
   </div>
   <div class="temperature">
-    <span>Forecast mean</span>
-    <b id="overnight-temperature">—</b>
+    <span>All-night threshold</span>
+    <b id="overnight-temperature">Calculating...</b>
   </div>
 </div>
 <div class="panel"><div class="chart-wrap"><canvas id="usage-chart" aria-label="Daily usage, temperature and sunshine chart"></canvas></div></div>
@@ -179,16 +171,9 @@ function render(){
   const yearComparison = $('comparison').value === 'year';
   const all = data.days;
   const cutoff = rangeValue === '14m' && all.length ? monthsBefore(all[all.length - 1].date, 14) : null;
-  const comparableDates = rangeValue === 'comparable' && data.overnight_advisory
-    ? (data.overnight_advisory.strategies?.[$('overnight-strategy').value]?.comparable_dates || [])
-    : null;
-  const range = rangeValue === 'comparable'
-    ? (comparableDates?.length || 0)
-    : rangeValue === 'all' ? null : rangeValue === '14m'
+  const range = rangeValue === 'all' ? null : rangeValue === '14m'
     ? all.filter(r => r.date > cutoff).length : Number(rangeValue);
-  const rows = rangeValue === 'comparable'
-    ? all.filter(r => comparableDates.includes(r.date))
-    : range == null ? all : all.slice(-range);
+  const rows = range == null ? all : all.slice(-range);
   const fullRange = rangeValue !== 'all' && rows.length === range &&
     (rangeValue !== '14m' || (all.length && all[0].date <= cutoff));
   const byDate = new Map(all.map(r => [r.date, r]));
@@ -383,24 +368,11 @@ fetch('usage-data.json')
         (advisory.comparable_nights != null
           ? ' Based on ' + advisory.comparable_nights + ' comparable nights.'
           : '');
+      const allNight = advisory.strategies?.all_night;
       $('overnight-temperature').textContent =
-        advisory.forecast_temperature_c != null
-          ? fmt(advisory.forecast_temperature_c) + ' °C'
-          : '—';
-      $('show-comparable').addEventListener('click', () => {
-        $('range').value = 'comparable';
-        render();
-      });
-      $('overnight-strategy').addEventListener('change', () => {
-        const strategy = advisory.strategies?.[$('overnight-strategy').value];
-        if(strategy){
-          $('overnight-detail').textContent =
-            'Based on ' + strategy.comparable_nights + ' comparable nights averaging ' +
-            fmt(strategy.average_overnight_kwh) + ' kWh overnight; ' +
-            strategy.likely_without_boiler_pct + '% avoided a 7am boiler run.';
-        }
-        if($('range').value === 'comparable') render();
-      });
+        allNight?.temperature_threshold_c != null
+          ? '≤ ' + fmt(allNight.temperature_threshold_c) + ' °C'
+          : 'Not enough data';
     } else {
       $('overnight-advisory').textContent = 'Not enough 30-minute history';
       $('overnight-detail').textContent =

@@ -500,9 +500,17 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
         by_date = morning_by_date if mode == "morning" else all_night_by_date
         minimum_kwh = 1.0 if mode == "morning" else 4.0
         comparable = []
+        all_observations = []
         for day, overnight_kwh in by_date.items():
             if overnight_kwh < minimum_kwh or day not in temperatures:
                 continue
+            observation = {
+                "day": day,
+                "temperature": temperatures[day],
+                "overnight_kwh": overnight_kwh,
+                "boiler_used": morning_gas_by_date[day] >= 0.1,
+            }
+            all_observations.append(observation)
             distance = abs(temperatures[day] - target_temperature)
             if distance <= 3:
                 comparable.append({
@@ -517,12 +525,42 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
             return None
         without_boiler = sum(not item["boiler_used"] for item in comparable)
         likely_pct = round(100 * without_boiler / len(comparable))
-        return {
+        result = {
             "comparable_nights": len(comparable),
             "likely_without_boiler_pct": likely_pct,
             "average_overnight_kwh": round(mean([item["overnight_kwh"] for item in comparable]), 2),
             "comparable_dates": sorted({item["day"] for item in comparable}),
         }
+        if mode == "all_night" and len(all_observations) >= 5:
+            candidates = sorted({
+                round(item["temperature"], 1)
+                for item in all_observations
+            })
+            best = None
+            for threshold in candidates:
+                predicted_without_boiler = [
+                    item for item in all_observations
+                    if item["temperature"] <= threshold
+                ]
+                if not predicted_without_boiler:
+                    continue
+                accuracy = sum(not item["boiler_used"] for item in predicted_without_boiler)
+                accuracy = round(100 * accuracy / len(predicted_without_boiler))
+                if best is None or (
+                    accuracy > best["accuracy"]
+                    or (accuracy == best["accuracy"]
+                        and len(predicted_without_boiler) > best["nights"])
+                ):
+                    best = {
+                        "threshold": threshold,
+                        "accuracy": accuracy,
+                        "nights": len(predicted_without_boiler),
+                    }
+            if best and best["nights"] >= 5:
+                result["temperature_threshold_c"] = best["threshold"]
+                result["threshold_accuracy_pct"] = best["accuracy"]
+                result["threshold_nights"] = best["nights"]
+        return result
 
     strategies = {
         "morning": strategy("morning"),

@@ -107,7 +107,7 @@ test('sunshine is summarised, charted and compared with last year', async () => 
   assert.equal(page.charts['scatter-chart'].options.scales.x.title.text, 'Sunshine (hours)');
 });
 
-test('comparable nights option filters the usage chart', async () => {
+test('all-night advisory shows the temperature threshold instead of a graph filter', async () => {
   const rows = days('2026-03-01', '2026-03-31');
   const loaded = {
     updated: 'now',
@@ -117,7 +117,6 @@ test('comparable nights option filters the usage chart', async () => {
       detail: 'Comparable mornings avoided the boiler.',
       comparable_nights: 3,
       forecast_temperature_c: 5,
-      comparable_dates: ['2026-03-25', '2026-03-26', '2026-03-27'],
       strategies: {
         morning: {
           comparable_nights: 3,
@@ -125,16 +124,16 @@ test('comparable nights option filters the usage chart', async () => {
           average_overnight_kwh: 2.4,
           comparable_dates: ['2026-03-25', '2026-03-26', '2026-03-27'],
         },
-        all_night: null,
+        all_night: {
+          comparable_nights: 3,
+          likely_without_boiler_pct: 100,
+          temperature_threshold_c: 6.5,
+          threshold_accuracy_pct: 100,
+        },
       },
     },
   };
   const page = await loadPage(rows, loaded);
-  page.element('overnight-strategy').value = 'morning';
-  page.element('range').value = 'comparable';
-  page.element('range').change();
-  const chart = page.charts['usage-chart'];
-  assert.equal(chart.data.labels.length, 3);
-  assert.equal(chart.data.labels[0], '25 Mar');
-  assert.equal(chart.data.labels.at(-1), '27 Mar');
+  assert.equal(page.element('overnight-temperature').textContent, '≤ 6.5 °C');
+  assert.equal(html.includes('show-comparable'), false);
 });
