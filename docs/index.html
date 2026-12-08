@@ -181,7 +181,8 @@ function render(index) {
   const day = D.days[index];
   $('total').textContent = day.total_kwh.toFixed(1) + ' kWh expected';
   $('shade').textContent = day.obstruction
-    ? 'Shade assumed ' + day.obstruction.start + '–' + day.obstruction.end
+    ? 'Assumed shade ' + day.obstruction.start + '–' + day.obstruction.end +
+      ' is excluded from the total'
     : '';
 
   const start = earliestStart(
@@ -203,7 +204,13 @@ function render(index) {
       datasets: D.panels.map((panel, index) => ({
         label: panel,
         data: day.hours.map(hour => hour[panel]),
-        backgroundColor: index === 0 ? '#cf8b32' : '#738f9e',
+        backgroundColor: day.hours.map(hour => {
+          const obstructed = day.obstruction &&
+            hour.hour.slice(0, 2) >= day.obstruction.start.slice(0, 2) &&
+            hour.hour.slice(0, 2) < day.obstruction.end.slice(0, 2);
+          if (obstructed) return index === 0 ? '#ded4c3' : '#cbd3d8';
+          return index === 0 ? '#cf8b32' : '#738f9e';
+        }),
         borderRadius: 4,
         borderSkipped: false,
         maxBarThickness: 44,

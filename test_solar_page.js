@@ -56,6 +56,14 @@ test('strong sun can start the heat pump at 07:00', () => {
   assert.match(element('heat-detail').textContent, /100% remains/);
 });
 
+test('obstruction hours render as grey bars and remain excluded in the text', () => {
+  const page = fs.readFileSync('docs/index.html', 'utf8');
+  assert.match(page, /Assumed shade/);
+  assert.match(page, /excluded from the total/);
+  assert.match(page, /#ded4c3/);
+  assert.match(page, /#cbd3d8/);
+});
+
 test('solar page has no prediction tracker', () => {
   assert.equal(html.includes('Prediction tracker'), false);
   assert.equal(html.includes('predictions.html'), false);
