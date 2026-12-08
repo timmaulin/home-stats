@@ -289,7 +289,7 @@ def weather_start_day(existing_rows, start_day):
 
 
 def build_overnight_advisory(intervals, rows, weather_forecast):
-    """Compare 00:00-07:00 heat-pump use with substantial gas use before midday."""
+    """Choose 04:00-07:00 or 00:00-07:00 heat-pump use from comparable nights."""
     if not weather_forecast:
         return None
     target = weather_forecast[0]
@@ -299,13 +299,17 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
 
     electric_intervals = intervals.get("electricity_kwh", []) if intervals else []
     gas_intervals = intervals.get("gas_m3", []) if intervals else []
-    overnight_kwh = defaultdict(float)
+    pre_morning_kwh = defaultdict(float)
+    morning_kwh = defaultdict(float)
     gas_before_midday_kwh = defaultdict(float)
 
     for start, value in electric_intervals:
         local = datetime.fromisoformat(start).astimezone(TZ)
-        if 0 <= local.hour < 7:
-            overnight_kwh[local.date().isoformat()] += value
+        day = local.date().isoformat()
+        if 0 <= local.hour < 4:
+            pre_morning_kwh[day] += value
+        if 4 <= local.hour < 7:
+            morning_kwh[day] += value
     for start, value in gas_intervals:
         local = datetime.fromisoformat(start).astimezone(TZ)
         if 0 <= local.hour < 12:
@@ -317,63 +321,87 @@ def build_overnight_advisory(intervals, rows, weather_forecast):
         for row in rows
         if row.get("temperature_c") is not None
     }
-    observations = []
-    for day, electricity_kwh in overnight_kwh.items():
-        if electricity_kwh < 1.0 or day not in temperatures:
-            continue
-        gas_kwh = gas_before_midday_kwh[day]
-        observations.append({
-            "date": day,
-            "temperature_c": temperatures[day],
-            "overnight_kwh": round(electricity_kwh, 2),
-            "gas_before_midday_kwh": round(gas_kwh, 2),
-            "substantial_gas": gas_kwh > GAS_BEFORE_MIDDAY_THRESHOLD_KWH,
-        })
-
-    comparable = [
-        item for item in observations
-        if abs(item["temperature_c"] - target_temperature) <= 3
-    ]
-    comparable.sort(
-        key=lambda item: (
-            abs(item["temperature_c"] - target_temperature),
-            item["date"],
+    def strategy(mode):
+        observations = []
+        for day, temperature in temperatures.items():
+            if mode == "morning":
+                overnight_kwh = morning_kwh[day]
+                if overnight_kwh < 1.0:
+                    continue
+            else:
+                overnight_kwh = pre_morning_kwh[day] + morning_kwh[day]
+                if pre_morning_kwh[day] < 3.0 or morning_kwh[day] < 1.0:
+                    continue
+            if abs(temperature - target_temperature) > 3:
+                continue
+            gas_kwh = gas_before_midday_kwh[day]
+            observations.append({
+                "date": day,
+                "substantial_gas": gas_kwh > GAS_BEFORE_MIDDAY_THRESHOLD_KWH,
+            })
+        observations.sort(
+            key=lambda item: (
+                abs(temperatures[item["date"]] - target_temperature),
+                item["date"],
+            )
         )
-    )
-    comparable = comparable[:12]
-
-    if len(comparable) < 5:
+        observations = observations[:12]
+        if len(observations) < 5:
+            return {"comparable_nights": len(observations), "avoided_pct": None}
+        avoided_pct = round(
+            100 * sum(not item["substantial_gas"] for item in observations)
+            / len(observations)
+        )
         return {
-            "date": target["date"],
-            "forecast_temperature_c": round(target_temperature, 1),
-            "recommendation": "Not enough comparable nights",
-            "detail": "Keep the boiler available until at least five similar nights are recorded.",
-            "comparable_nights": len(comparable),
-            "substantial_gas_threshold_kwh": GAS_BEFORE_MIDDAY_THRESHOLD_KWH,
-            "comparable_dates": [item["date"] for item in comparable],
+            "comparable_nights": len(observations),
+            "avoided_pct": avoided_pct,
+            "comparable_dates": [item["date"] for item in observations],
         }
 
-    avoided = sum(not item["substantial_gas"] for item in comparable)
-    avoided_pct = round(100 * avoided / len(comparable))
-    if avoided_pct >= 70:
-        recommendation = "Run the heat pump overnight"
-        detail = f"{avoided_pct}% of comparable nights used no more than 5 kWh of gas before midday."
-    elif avoided_pct <= 30:
-        recommendation = "Keep the boiler available"
-        detail = f"{100 - avoided_pct}% of comparable nights used more than 5 kWh of gas before midday."
+    morning = strategy("morning")
+    all_night = strategy("all_night")
+
+    if (
+        all_night["avoided_pct"] is not None
+        and all_night["avoided_pct"] >= 70
+        and (
+            morning["avoided_pct"] is None
+            or all_night["avoided_pct"] > morning["avoided_pct"]
+        )
+    ):
+        recommendation = "Run heat pump from midnight"
+        comparable_nights = all_night["comparable_nights"]
+    elif morning["avoided_pct"] is not None and morning["avoided_pct"] >= 70:
+        recommendation = "Run heat pump 4am to 7am"
+        comparable_nights = morning["comparable_nights"]
+    elif (
+        morning["avoided_pct"] is not None
+        and morning["avoided_pct"] <= 30
+    ) or (
+        all_night["avoided_pct"] is not None
+        and all_night["avoided_pct"] <= 30
+    ):
+        recommendation = "Keep boiler available"
+        comparable_nights = max(
+            morning["comparable_nights"],
+            all_night["comparable_nights"],
+        )
     else:
         recommendation = "Uncertain"
-        detail = f"Comparable nights split: {avoided_pct}% avoided substantial morning gas use."
+        comparable_nights = max(
+            morning["comparable_nights"],
+            all_night["comparable_nights"],
+        )
+
+    if comparable_nights < 5:
+        recommendation = "Not enough comparable nights"
 
     return {
         "date": target["date"],
         "forecast_temperature_c": round(target_temperature, 1),
         "recommendation": recommendation,
-        "detail": detail,
-        "comparable_nights": len(comparable),
-        "likely_without_substantial_gas_pct": avoided_pct,
+        "comparable_nights": comparable_nights,
         "substantial_gas_threshold_kwh": GAS_BEFORE_MIDDAY_THRESHOLD_KWH,
-        "comparable_dates": [item["date"] for item in comparable],
     }
 
 

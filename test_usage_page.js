@@ -68,15 +68,3 @@ test('past usage page has the combined gas, electric, temperature and sun chart'
   assert.equal(html.includes('predictions.html'), false);
   assert.equal(html.includes('Prediction tracker'), false);
 });
-
-test('overnight check is shown as the main advice', async () => {
-  const page = await loadPage(days('2026-03-01', '2026-03-31'), {
-    recommendation: 'Run the heat pump overnight',
-    detail: '80% of comparable nights used no more than 5 kWh of gas before midday.',
-    comparable_nights: 10,
-    forecast_temperature_c: 5,
-  });
-  assert.equal(page.element('overnight-recommendation').textContent, 'Run the heat pump overnight');
-  assert.match(page.element('overnight-detail').textContent, /5 kWh/);
-  assert.equal(page.element('overnight-temperature').textContent, '5 °C forecast');
-});

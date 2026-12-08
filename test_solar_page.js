@@ -64,6 +64,12 @@ test('obstruction hours render as grey bars and remain excluded in the text', ()
   assert.match(page, /#cbd3d8/);
 });
 
+test('solar page includes a compact overnight heat-pump recommendation at the bottom', () => {
+  assert.match(html, /overnight-panel/);
+  assert.match(html, /overnight-recommendation/);
+  assert.doesNotMatch(html, /75% of comparable nights/);
+});
+
 test('solar page has no prediction tracker', () => {
   assert.equal(html.includes('Prediction tracker'), false);
   assert.equal(html.includes('predictions.html'), false);

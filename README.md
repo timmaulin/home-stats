@@ -25,13 +25,15 @@ Weather is downloaded from Open-Meteo for the saved usage period.
 
 ## Overnight heat-pump model
 
-The overnight check compares electricity used by the heat pump from 00:00–
-07:00 with gas used from 00:00–12:00.
+The overnight check compares 04:00–07:00 and complete 00:00–07:00 heat-pump
+periods with gas used from 00:00–12:00.
 
 “Substantial gas use” is currently more than 5 kWh before midday. The model
 finds nights within 3 °C of the next forecast temperature, then reports whether
-those nights avoided substantial morning gas use. It recommends overnight heat
-pump use only when at least five comparable nights are available and at least
-70% avoided more than 5 kWh of gas before midday.
+those nights avoided substantial morning gas use. It recommends **4am to 7am**
+when that shorter period has enough evidence, or **from midnight** when the
+complete overnight period performs better. Recommendations require at least
+five comparable nights and at least 70% avoiding more than 5 kWh of gas before
+midday.
 
 This is a historical comparison, not a boiler control system.

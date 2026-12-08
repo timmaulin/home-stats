@@ -76,15 +76,6 @@
   <h1>Past energy usage</h1>
   <small id="updated">Loading…</small>
 
-  <div class="panel overnight">
-    <div>
-      <h2>Heat pump overnight check</h2>
-      <strong id="overnight-recommendation">Checking 30-minute history…</strong>
-      <div id="overnight-detail" class="muted"></div>
-    </div>
-    <small id="overnight-temperature"></small>
-  </div>
-
   <div class="controls">
     <select id="range" aria-label="Date range">
       <option value="7">Last week</option>
@@ -179,22 +170,6 @@ function loadData() {
     .then(loaded => {
       data = loaded;
       $('updated').textContent = 'Updated ' + data.updated;
-      const advisory = data.overnight_advisory;
-      if (advisory) {
-        $('overnight-recommendation').textContent = advisory.recommendation;
-        $('overnight-detail').textContent =
-          advisory.detail + (advisory.comparable_nights != null
-            ? ' Based on ' + advisory.comparable_nights + ' comparable nights.'
-            : '');
-        $('overnight-temperature').textContent =
-          advisory.forecast_temperature_c != null
-            ? advisory.forecast_temperature_c + ' °C forecast'
-            : '';
-      } else {
-        $('overnight-recommendation').textContent = 'Not enough 30-minute history';
-        $('overnight-detail').textContent =
-          'Keep the boiler available until enough overnight and morning readings are collected.';
-      }
       $('range').addEventListener('change', render);
       $('mode').addEventListener('change', render);
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);

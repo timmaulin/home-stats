@@ -80,6 +80,18 @@
       color: var(--muted);
     }
     .settings input { width: 86px; padding: 6px 8px; }
+    .overnight-panel {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--card);
+      padding: 16px;
+    }
+    .overnight-panel strong {
+      display: block;
+      margin-top: 6px;
+      font-size: clamp(1.2rem, 4vw, 1.6rem);
+    }
     @media (max-width: 620px) {
       .chart-panel, .battery-panel { padding: 12px; }
       .chart-wrap { height: 320px; }
@@ -114,6 +126,11 @@
         <label>Heat pump <input id="heat-pump" type="number" min="0" step="10"></label>
         <small id="battery-capacity"></small>
       </div>
+    </div>
+
+    <div class="overnight-panel">
+      <h2>Overnight heat pump</h2>
+      <strong id="overnight-recommendation">Checking 30-minute history…</strong>
     </div>
   </div>
 
@@ -241,6 +258,20 @@ daySelect.addEventListener('change', () => render(Number(daySelect.value)));
 baseloadInput.addEventListener('input', () => render(Number(daySelect.value)));
 heatPumpInput.addEventListener('input', () => render(Number(daySelect.value)));
 if (D.days.length) render(0);
+
+if (typeof fetch === 'function') {
+  fetch('usage-data.json')
+    .then(response => response.ok ? response.json() : null)
+    .then(usage => {
+      const recommendation = usage?.overnight_advisory?.recommendation;
+      $('overnight-recommendation').textContent =
+        recommendation || 'Not enough 30-minute history';
+    })
+    .catch(() => {
+      $('overnight-recommendation').textContent =
+        'Not enough 30-minute history';
+    });
+}
   </script>
 </body>
 </html>

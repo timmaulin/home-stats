@@ -69,10 +69,34 @@ class UsageTest(unittest.TestCase):
             rows,
             [{"date": "2026-11-25", "temperature_c": 5.0}],
         )
-        self.assertEqual(advisory["recommendation"], "Run the heat pump overnight")
-        self.assertEqual(advisory["likely_without_substantial_gas_pct"], 80)
+        self.assertEqual(advisory["recommendation"], "Run heat pump 4am to 7am")
         self.assertEqual(advisory["substantial_gas_threshold_kwh"], 5.0)
         self.assertEqual(GAS_BEFORE_MIDDAY_THRESHOLD_KWH, 5.0)
+
+    def test_overnight_model_recommends_midnight_when_midnight_history_is_better(self):
+        intervals = {"electricity_kwh": [], "gas_m3": []}
+        rows = []
+        for day in range(1, 13):
+            date_text = f"2026-11-{day:02d}"
+            intervals["electricity_kwh"].append([
+                f"{date_text}T04:30:00+00:00", 1.0,
+            ])
+            if day <= 10:
+                intervals["electricity_kwh"].extend([
+                    [f"{date_text}T01:30:00+00:00", 1.0],
+                    [f"{date_text}T02:30:00+00:00", 1.0],
+                    [f"{date_text}T03:30:00+00:00", 1.0],
+                ])
+            intervals["gas_m3"].append([
+                f"{date_text}T08:30:00+00:00", 0.02 if day <= 10 or day == 11 else 0.5,
+            ])
+            rows.append({"date": date_text, "temperature_c": 5.0})
+        advisory = build_overnight_advisory(
+            intervals,
+            rows,
+            [{"date": "2026-11-25", "temperature_c": 5.0}],
+        )
+        self.assertEqual(advisory["recommendation"], "Run heat pump from midnight")
 
     def test_overnight_model_needs_five_comparable_nights(self):
         intervals = {
