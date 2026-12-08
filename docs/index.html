@@ -87,6 +87,7 @@
       background: var(--card);
       padding: 16px;
     }
+    .overnight-panel h2 { margin: 2px 0 0; }
     .overnight-panel strong {
       display: block;
       margin-top: 6px;
@@ -127,11 +128,12 @@
         <small id="battery-capacity"></small>
       </div>
     </div>
+  </div>
 
-    <div class="overnight-panel">
-      <h2>Overnight heat pump</h2>
-      <strong id="overnight-recommendation">Checking 30-minute history…</strong>
-    </div>
+  <div class="overnight-panel">
+    <small id="overnight-date">Tomorrow</small>
+    <h2>Overnight heat pump</h2>
+    <strong id="overnight-recommendation">Checking 30-minute history…</strong>
   </div>
 
   <script>
@@ -263,9 +265,19 @@ if (typeof fetch === 'function') {
   fetch('usage-data.json')
     .then(response => response.ok ? response.json() : null)
     .then(usage => {
-      const recommendation = usage?.overnight_advisory?.recommendation;
+      const advisory = usage?.overnight_advisory;
+      const recommendation = advisory?.recommendation;
       $('overnight-recommendation').textContent =
         recommendation || 'Not enough 30-minute history';
+      if (advisory?.date) {
+        const date = new Date(advisory.date + 'T12:00:00');
+        const label = date.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        });
+        $('overnight-date').textContent = 'Tomorrow · ' + label;
+      }
     })
     .catch(() => {
       $('overnight-recommendation').textContent =
