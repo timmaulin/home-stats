@@ -1,5 +1,5 @@
 {
-  "updated": "Tue 08 Dec 2026 09:47",
+  "updated": "Tue 08 Dec 2026 09:52",
   "gas_conversion": {
     "volume_correction": 1.02264,
     "calorific_value_mj_m3": 39.0
@@ -285040,24 +285040,8 @@
   "overnight_advisory": {
     "date": "2026-12-08",
     "forecast_temperature_c": 8.4,
-    "recommendation": "Run the heat pump overnight",
-    "detail": "75% of comparable nights used no more than 5 kWh of gas before midday.",
-    "comparable_nights": 12,
-    "likely_without_substantial_gas_pct": 75,
-    "substantial_gas_threshold_kwh": 5.0,
-    "comparable_dates": [
-      "2025-10-24",
-      "2025-12-11",
-      "2026-04-12",
-      "2026-12-06",
-      "2025-10-23",
-      "2025-11-15",
-      "2025-11-28",
-      "2026-02-27",
-      "2026-03-01",
-      "2026-05-15",
-      "2026-11-03",
-      "2025-12-07"
-    ]
+    "recommendation": "Run heat pump from midnight",
+    "comparable_nights": 10,
+    "substantial_gas_threshold_kwh": 5.0
   }
 }

@@ -1,5 +1,5 @@
 {
-  "updated": "Tue 08 Dec 2026 09:47",
+  "updated": "Tue 08 Dec 2026 09:52",
   "battery_wh": 3000,
   "baseload_w": 200,
   "heat_pump_w": 800,
@@ -16,27 +16,27 @@
       "hours": [
         {
           "hour": "09:00",
-          "Wall panel": 15,
-          "Roof panels": 56,
-          "total": 71
+          "Wall panel": 5,
+          "Roof panels": 28,
+          "total": 34
         },
         {
           "hour": "10:00",
-          "Wall panel": 3,
-          "Roof panels": 16,
-          "total": 19
+          "Wall panel": 4,
+          "Roof panels": 20,
+          "total": 24
         },
         {
           "hour": "11:00",
-          "Wall panel": 8,
-          "Roof panels": 56,
-          "total": 64
+          "Wall panel": 7,
+          "Roof panels": 45,
+          "total": 52
         },
         {
           "hour": "12:00",
-          "Wall panel": 9,
-          "Roof panels": 63,
-          "total": 72
+          "Wall panel": 8,
+          "Roof panels": 62,
+          "total": 70
         },
         {
           "hour": "13:00",
@@ -57,7 +57,7 @@
           "total": 3
         }
       ],
-      "total_kwh": 0.22,
+      "total_kwh": 0.21,
       "obstruction": {
         "start": "09:00",
         "end": "10:00"
