@@ -1,5 +1,5 @@
 {
-  "updated": "Thu 10 Dec 2026 23:38",
+  "updated": "Fri 11 Dec 2026 10:52",
   "gas_conversion": {
     "volume_correction": 1.02264,
     "calorific_value_mj_m3": 39.0
@@ -286201,12 +286201,19 @@
       "gas_kwh": 5.584,
       "temperature_c": 10.9,
       "sunshine_hours": 0.91
+    },
+    {
+      "date": "2026-12-10",
+      "electricity_kwh": null,
+      "gas_kwh": null,
+      "temperature_c": 9.7,
+      "sunshine_hours": 2.4
     }
   ],
   "overnight_advisory": {
-    "date": "2026-12-10",
-    "forecast_temperature_c": 9.9,
-    "recommendation": "Run heat pump 4am to 7am",
+    "date": "2026-12-11",
+    "forecast_temperature_c": 3.2,
+    "recommendation": "Keep boiler available",
     "comparable_nights": 12,
     "substantial_gas_threshold_kwh": 5.0
   }
