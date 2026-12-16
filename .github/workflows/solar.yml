@@ -2,7 +2,7 @@ name: Solar forecast
 
 on:
   schedule:
-    - cron: "2 21 * * *"
+    - cron: "30 21 * * *"
       timezone: "Europe/London"
   workflow_dispatch:
 
