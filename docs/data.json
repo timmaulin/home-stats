@@ -1,5 +1,5 @@
 {
-  "updated": "Fri 01 Jan 2027 01:52",
+  "updated": "Sat 02 Jan 2027 01:56",
   "battery_wh": 3000,
   "baseload_w": 200,
   "heat_pump_w": 800,
@@ -11,59 +11,59 @@
   ],
   "days": [
     {
-      "date": "2027-01-01",
-      "label": "Fri 01 Jan",
+      "date": "2027-01-02",
+      "label": "Sat 02 Jan",
       "hours": [
         {
           "hour": "08:00",
-          "Wall panel": 1,
-          "Roof panels": 3,
-          "total": 4
+          "Wall panel": 4,
+          "Roof panels": 10,
+          "total": 14
         },
         {
           "hour": "09:00",
-          "Wall panel": 5,
-          "Roof panels": 25,
-          "total": 30
+          "Wall panel": 92,
+          "Roof panels": 176,
+          "total": 268
         },
         {
           "hour": "10:00",
-          "Wall panel": 9,
-          "Roof panels": 61,
-          "total": 70
+          "Wall panel": 169,
+          "Roof panels": 343,
+          "total": 512
         },
         {
           "hour": "11:00",
-          "Wall panel": 25,
-          "Roof panels": 111,
-          "total": 135
+          "Wall panel": 224,
+          "Roof panels": 458,
+          "total": 682
         },
         {
           "hour": "12:00",
-          "Wall panel": 49,
-          "Roof panels": 153,
-          "total": 202
+          "Wall panel": 238,
+          "Roof panels": 481,
+          "total": 719
         },
         {
           "hour": "13:00",
-          "Wall panel": 76,
-          "Roof panels": 183,
-          "total": 259
+          "Wall panel": 227,
+          "Roof panels": 436,
+          "total": 663
         },
         {
           "hour": "14:00",
-          "Wall panel": 100,
-          "Roof panels": 189,
-          "total": 288
+          "Wall panel": 199,
+          "Roof panels": 345,
+          "total": 544
         },
         {
           "hour": "15:00",
-          "Wall panel": 35,
-          "Roof panels": 56,
-          "total": 91
+          "Wall panel": 57,
+          "Roof panels": 89,
+          "total": 146
         }
       ],
-      "total_kwh": 1.05,
+      "total_kwh": 3.27,
       "obstruction": {
         "start": "08:00",
         "end": "10:00"
@@ -76,7 +76,110 @@
             "expected": {
               "empty": false,
               "hours": 6,
-              "remaining_pct": 71
+              "remaining_pct": 100
+            },
+            "cloudy": {
+              "empty": false,
+              "hours": 6,
+              "remaining_pct": 65
+            }
+          },
+          {
+            "name": "Heat pump running",
+            "load_w": 800,
+            "expected": {
+              "empty": false,
+              "hours": 6,
+              "remaining_pct": 15
+            },
+            "cloudy": {
+              "empty": true,
+              "hours": 4.23,
+              "empty_at": "11:14"
+            }
+          }
+        ],
+        "heating": {
+          "expected": {
+            "hours": 5.0,
+            "start": "08:00",
+            "end": "13:00"
+          },
+          "cloudy": {
+            "hours": 2.5,
+            "start": "08:00",
+            "end": "10:30"
+          }
+        }
+      }
+    },
+    {
+      "date": "2027-01-03",
+      "label": "Sun 03 Jan",
+      "hours": [
+        {
+          "hour": "08:00",
+          "Wall panel": 0,
+          "Roof panels": 2,
+          "total": 3
+        },
+        {
+          "hour": "09:00",
+          "Wall panel": 4,
+          "Roof panels": 24,
+          "total": 28
+        },
+        {
+          "hour": "10:00",
+          "Wall panel": 9,
+          "Roof panels": 66,
+          "total": 75
+        },
+        {
+          "hour": "11:00",
+          "Wall panel": 46,
+          "Roof panels": 148,
+          "total": 194
+        },
+        {
+          "hour": "12:00",
+          "Wall panel": 74,
+          "Roof panels": 196,
+          "total": 270
+        },
+        {
+          "hour": "13:00",
+          "Wall panel": 77,
+          "Roof panels": 187,
+          "total": 264
+        },
+        {
+          "hour": "14:00",
+          "Wall panel": 80,
+          "Roof panels": 161,
+          "total": 241
+        },
+        {
+          "hour": "15:00",
+          "Wall panel": 22,
+          "Roof panels": 38,
+          "total": 60
+        }
+      ],
+      "total_kwh": 1.1,
+      "obstruction": {
+        "start": "08:00",
+        "end": "10:00"
+      },
+      "battery": {
+        "scenarios": [
+          {
+            "name": "Baseload only",
+            "load_w": 200,
+            "expected": {
+              "empty": false,
+              "hours": 6,
+              "remaining_pct": 75
             },
             "cloudy": {
               "empty": false,
@@ -89,8 +192,8 @@
             "load_w": 800,
             "expected": {
               "empty": true,
-              "hours": 4.25,
-              "empty_at": "11:15"
+              "hours": 4.27,
+              "empty_at": "11:16"
             },
             "cloudy": {
               "empty": true,
@@ -114,162 +217,59 @@
       }
     },
     {
-      "date": "2027-01-02",
-      "label": "Sat 02 Jan",
+      "date": "2027-01-04",
+      "label": "Mon 04 Jan",
       "hours": [
         {
           "hour": "08:00",
-          "Wall panel": 8,
-          "Roof panels": 14,
-          "total": 22
+          "Wall panel": 3,
+          "Roof panels": 7,
+          "total": 10
         },
         {
           "hour": "09:00",
-          "Wall panel": 126,
-          "Roof panels": 230,
-          "total": 356
+          "Wall panel": 44,
+          "Roof panels": 101,
+          "total": 145
         },
         {
           "hour": "10:00",
-          "Wall panel": 211,
-          "Roof panels": 417,
-          "total": 628
+          "Wall panel": 85,
+          "Roof panels": 204,
+          "total": 290
         },
         {
           "hour": "11:00",
-          "Wall panel": 266,
-          "Roof panels": 533,
-          "total": 799
+          "Wall panel": 118,
+          "Roof panels": 278,
+          "total": 395
         },
         {
           "hour": "12:00",
-          "Wall panel": 290,
-          "Roof panels": 574,
-          "total": 864
+          "Wall panel": 115,
+          "Roof panels": 271,
+          "total": 387
         },
         {
           "hour": "13:00",
-          "Wall panel": 282,
-          "Roof panels": 531,
-          "total": 813
+          "Wall panel": 75,
+          "Roof panels": 187,
+          "total": 262
         },
         {
           "hour": "14:00",
-          "Wall panel": 219,
-          "Roof panels": 378,
-          "total": 598
-        },
-        {
-          "hour": "15:00",
-          "Wall panel": 54,
-          "Roof panels": 85,
-          "total": 139
-        }
-      ],
-      "total_kwh": 3.84,
-      "obstruction": {
-        "start": "08:00",
-        "end": "10:00"
-      },
-      "battery": {
-        "scenarios": [
-          {
-            "name": "Baseload only",
-            "load_w": 200,
-            "expected": {
-              "empty": false,
-              "hours": 6,
-              "remaining_pct": 100
-            },
-            "cloudy": {
-              "empty": false,
-              "hours": 6,
-              "remaining_pct": 77
-            }
-          },
-          {
-            "name": "Heat pump running",
-            "load_w": 800,
-            "expected": {
-              "empty": false,
-              "hours": 6,
-              "remaining_pct": 29
-            },
-            "cloudy": {
-              "empty": true,
-              "hours": 4.42,
-              "empty_at": "11:25"
-            }
-          }
-        ],
-        "heating": {
-          "expected": {
-            "hours": 5.0,
-            "start": "08:00",
-            "end": "13:00"
-          },
-          "cloudy": {
-            "hours": 3.5,
-            "start": "09:30",
-            "end": "13:00"
-          }
-        }
-      }
-    },
-    {
-      "date": "2027-01-03",
-      "label": "Sun 03 Jan",
-      "hours": [
-        {
-          "hour": "08:00",
-          "Wall panel": 1,
-          "Roof panels": 3,
-          "total": 4
-        },
-        {
-          "hour": "09:00",
           "Wall panel": 9,
-          "Roof panels": 40,
-          "total": 49
-        },
-        {
-          "hour": "10:00",
-          "Wall panel": 36,
-          "Roof panels": 113,
-          "total": 149
-        },
-        {
-          "hour": "11:00",
-          "Wall panel": 53,
-          "Roof panels": 158,
-          "total": 212
-        },
-        {
-          "hour": "12:00",
-          "Wall panel": 78,
-          "Roof panels": 203,
-          "total": 281
-        },
-        {
-          "hour": "13:00",
-          "Wall panel": 94,
-          "Roof panels": 215,
-          "total": 309
-        },
-        {
-          "hour": "14:00",
-          "Wall panel": 82,
-          "Roof panels": 164,
-          "total": 246
+          "Roof panels": 47,
+          "total": 57
         },
         {
           "hour": "15:00",
-          "Wall panel": 18,
-          "Roof panels": 32,
-          "total": 50
+          "Wall panel": 1,
+          "Roof panels": 8,
+          "total": 9
         }
       ],
-      "total_kwh": 1.25,
+      "total_kwh": 1.4,
       "obstruction": {
         "start": "08:00",
         "end": "10:00"
@@ -282,12 +282,12 @@
             "expected": {
               "empty": false,
               "hours": 6,
-              "remaining_pct": 79
+              "remaining_pct": 92
             },
             "cloudy": {
               "empty": false,
               "hours": 6,
-              "remaining_pct": 58
+              "remaining_pct": 59
             }
           },
           {
@@ -295,21 +295,21 @@
             "load_w": 800,
             "expected": {
               "empty": true,
-              "hours": 4.41,
-              "empty_at": "11:24"
+              "hours": 4.96,
+              "empty_at": "11:57"
             },
             "cloudy": {
               "empty": true,
-              "hours": 4.15,
-              "empty_at": "11:08"
+              "hours": 4.16,
+              "empty_at": "11:09"
             }
           }
         ],
         "heating": {
           "expected": {
-            "hours": 3.5,
-            "start": "09:30",
-            "end": "13:00"
+            "hours": 4.0,
+            "start": "08:30",
+            "end": "12:30"
           },
           "cloudy": {
             "hours": 2.5,
